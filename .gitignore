@@ -1,0 +1,8 @@
+.env
+.agy/
+data/*
+!data/.gitkeep
+__pycache__/
+.venv/
+*.log
+~$*
