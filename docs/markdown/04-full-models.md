@@ -12,8 +12,8 @@ La Figura 9 muestra los cinco hechos (a la izquierda) y las cinco dimensiones qu
 
 ## Base de datos de origen
 
-La Figura 10 muestra las diez entidades de la base transaccional crossfit\_oltp y sus relaciones.
+La Figura 10 muestra las diez entidades de la base transaccional crossfit\_transaccional y sus relaciones.
 
 ![Figura 10 · modelo completo de la base de origen](img/fig10-source-full.png)
 
-**Figura 10.** Modelo entidad-relación completo de la base de origen crossfit\_oltp. Fuente: propia
+**Figura 10.** Modelo entidad-relación completo de la base de origen crossfit\_transaccional. Fuente: propia

@@ -1,6 +1,6 @@
 # Proyecto BI CROSS FIT
 
-Proyecto universitario de Inteligencia de Negocios para la cadena de gimnasios CROSS FIT. Integra datos operativos provenientes de una base PostgreSQL transaccional (`crossfit_oltp`) y 24 archivos Excel mensuales generados sintéticamente con Python. Pentaho Data Integration procesa estas fuentes y carga un Data Warehouse en PostgreSQL (`dw_crossfit`, con esquemas `stg` y `dw`), desde donde Power BI consume únicamente el esquema `dw` para los tableros analíticos.
+Proyecto universitario de Inteligencia de Negocios para la cadena de gimnasios CROSS FIT. Integra datos operativos provenientes de una base PostgreSQL transaccional (`crossfit_transaccional`) y 24 archivos Excel mensuales generados sintéticamente con Python. Pentaho Data Integration procesa estas fuentes y carga un Data Warehouse en PostgreSQL (`dw_crossfit`, con esquemas `stg` y `dw`), desde donde Power BI consume únicamente el esquema `dw` para los tableros analíticos.
 
 ## Requisitos
 
@@ -31,7 +31,7 @@ docker compose ps
 docker compose exec postgres psql -U crossfit -d dw_crossfit -c "\dn"
 ```
 
-Generar los datos (CSV y 24 Excel en `data/`), verificarlos y cargarlos en `crossfit_oltp`. La carga borra y recrea las tablas de origen:
+Generar los datos (CSV y 24 Excel en `data/`), verificarlos y cargarlos en `crossfit_transaccional`. La carga borra y recrea las tablas de origen:
 
 ```powershell
 pip install -r requirements.txt
@@ -73,7 +73,7 @@ docker compose down -v
 | --- | --- |
 | `docs/` | Documentación técnica, arquitectura, evidencias e informe final |
 | `db/init/` | Scripts de inicialización de bases de datos y esquemas en Docker |
-| `db/oltp/` | Scripts DDL/DML de la base transaccional `crossfit_oltp` |
+| `db/oltp/` | Scripts DDL/DML de la base transaccional `crossfit_transaccional` |
 | `db/dw/` | Scripts DDL de los esquemas `stg` y `dw` en `dw_crossfit` |
 | `generator/` | Scripts de Python para generación de datos sintéticos |
 | `data/` | Archivos Excel mensuales generados localmente (excluidos de Git) |

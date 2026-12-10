@@ -29,7 +29,7 @@ CRO-8 puede hacerse en paralelo con CRO-6 y CRO-7.
 - [ ] Criterios de aceptación cumplidos
 - [ ] Probado en local
 - [ ] Evidencia (captura) en `docs/evidence/`, si la tarea produce algo visible
-- [ ] Nombres de carpetas, archivos, tablas, columnas y código en inglés; documentación en español
+- [ ] Nombres de base de datos, tablas y columnas en español; carpetas, archivos y código en inglés; documentación en español
 - [ ] Sin claves ni archivos `.env` en git
 - [ ] PR abierto con el issue enlazado y revisado por al menos 1 persona
 
@@ -61,7 +61,7 @@ CRO-8 puede hacerse en paralelo con CRO-6 y CRO-7.
 
 **Contexto.** El repositorio ya tiene `docker-compose.yml` y `db/init/01_create_databases.sql`, pero el contenedor nunca se ha iniciado.
 
-**Objetivo.** Tener `crossfit_oltp` y `dw_crossfit` (esquemas `stg` y `dw`) funcionando en cada equipo.
+**Objetivo.** Tener `crossfit_transaccional` y `dw_crossfit` (esquemas `stg` y `dw`) funcionando en cada equipo.
 
 **Incluye**
 - Crear `.env` a partir de `.env.example` con una clave propia.
@@ -74,7 +74,7 @@ CRO-8 puede hacerse en paralelo con CRO-6 y CRO-7.
 
 **Criterios de aceptación**
 - [ ] Dado un clon limpio con `.env`, cuando se ejecuta `docker compose up -d`, entonces el contenedor queda `healthy`.
-- [ ] Dado el contenedor iniciado, cuando se listan las bases y los esquemas, entonces existen `crossfit_oltp`, `dw_crossfit`, `stg` y `dw`.
+- [ ] Dado el contenedor iniciado, cuando se listan las bases y los esquemas, entonces existen `crossfit_transaccional`, `dw_crossfit`, `stg` y `dw`.
 
 **Cómo probar**
 1. `docker compose up -d`
@@ -99,7 +99,7 @@ CRO-8 puede hacerse en paralelo con CRO-6 y CRO-7.
 **No incluye** transformaciones ni reportes.
 
 **Criterios de aceptación**
-- [ ] PDI conecta («Test») a `crossfit_oltp` y a `dw_crossfit`.
+- [ ] PDI conecta («Test») a `crossfit_transaccional` y a `dw_crossfit`.
 - [ ] Power BI Desktop conecta a `dw_crossfit`.
 - [ ] Las versiones instaladas quedan escritas en `README.md`.
 
@@ -114,13 +114,13 @@ CRO-8 puede hacerse en paralelo con CRO-6 y CRO-7.
 **Objetivo.** Script SQL que crea la base de origen tal como dice el diccionario.
 
 **Incluye**
-- `db/oltp/01_create_tables.sql`: `country`, `branch`, `plan`, `service`, `member`, `enrollment`, `membership_payment`, `cancellation`, `check_in`, `survey`.
-- Claves primarias, foráneas y únicas, y `score` entre 1 y 5.
+- `db/oltp/01_create_tables.sql`: `pais`, `sede`, `plan`, `servicio`, `afiliado`, `inscripcion`, `pago_membresia`, `cancelacion`, `acceso`, `encuesta`.
+- Claves primarias, foráneas y únicas, y `puntaje` entre 1 y 5.
 - Índices en las claves foráneas de las tablas grandes.
 
 **No incluye** datos (CRO-6).
 
-**Notas.** Las fechas son texto `dd/mm/aaaa`, como exige el enunciado. `member` no tiene sede: se obtiene de `enrollment`.
+**Notas.** Las fechas son texto `dd/mm/aaaa`, como exige el enunciado. `afiliado` no tiene sede: se obtiene de `inscripcion`.
 
 **Criterios de aceptación**
 - [ ] El script corre sin errores sobre una base vacía.
@@ -169,10 +169,10 @@ CRO-8 puede hacerse en paralelo con CRO-6 y CRO-7.
 **Objetivo.** Un archivo `.xlsx` por mes de 2024 y 2025.
 
 **Incluye**
-- Hojas `Cafeteria`, `Store` y `Services`.
-- Columnas `transaction_id`, `date`, `branch`, `member_id` (puede ir vacío), `service`, `detail`, `quantity`, `unit_price`, `total_usd`.
+- Hojas `Cafeteria`, `Tienda` y `Agendas`.
+- Columnas `id_transaccion`, `fecha`, `sede`, `id_afiliado` (puede ir vacío), `servicio`, `detalle`, `cantidad`, `precio_unitario`, `total_usd`.
 - Resultado sembrado P4: Cafetería es el servicio más solicitado y más facturado en Europa.
-- Cerca de 2 % de datos sucios, incluidos duplicados por `transaction_id`.
+- Cerca de 2 % de datos sucios, incluidos duplicados por `id_transaccion`.
 
 **No incluye** la carga al DW.
 
@@ -180,7 +180,7 @@ CRO-8 puede hacerse en paralelo con CRO-6 y CRO-7.
 - [ ] Hay 24 archivos con las tres hojas y las mismas columnas.
 - [ ] Hay al menos 10 facturaciones por sede y mes.
 - [ ] Con los datos de PostgreSQL y Excel, enero es el mes de mayor ingreso y diciembre el de menor (P9).
-- [ ] Todo `member_id` informado existe en `member`.
+- [ ] Todo `id_afiliado` informado existe en `afiliado`.
 
 **Rama:** `data/CRO-7-excel-generator`
 
@@ -196,7 +196,7 @@ CRO-8 puede hacerse en paralelo con CRO-6 y CRO-7.
 - `db/dw/01_create_staging.sql`: una tabla por tabla de origen y por hoja de Excel, con columnas de texto.
 - `db/dw/02_create_dw.sql`: 5 dimensiones y 5 hechos con sus claves.
 - Tablas de log y de rechazos.
-- Filas especiales: `member_key` 0 y `plan_key` 0.
+- Filas especiales: `sk_afiliado` 0 y `sk_plan` 0.
 
 **No incluye** la carga.
 
@@ -234,20 +234,20 @@ CRO-8 puede hacerse en paralelo con CRO-6 y CRO-7.
 
 **Contexto.** Las dimensiones se cargan antes que los hechos.
 
-**Objetivo.** Cargar `dim_date`, `dim_branch`, `dim_plan`, `dim_service` y `dim_member`.
+**Objetivo.** Cargar `dim_tiempo`, `dim_sede`, `dim_plan`, `dim_servicio` y `dim_afiliado`.
 
 **Incluye**
 - Limpieza: espacios, mayúsculas, duplicados por id y fechas `dd/MM/yyyy` a fecha.
 - `etl/transformations/dimensions/tr_dim_<name>.ktr`.
-- `dim_member`: edad al 31/12/2025, rango de edad, activo (sin baja y sin contar Pase Diario) y sede de la inscripción más reciente.
+- `dim_afiliado`: edad al 31/12/2025, rango de edad, activo (sin baja y sin contar Pase Diario) y sede de la inscripción más reciente.
 
 **No incluye** hechos.
 
 **Criterios de aceptación**
-- [ ] `dim_date` tiene un registro por día de 2024 y 2025 (731).
-- [ ] `dim_branch` tiene 12 filas.
+- [ ] `dim_tiempo` tiene un registro por día de 2024 y 2025 (731).
+- [ ] `dim_sede` tiene 12 filas.
 - [ ] Las filas rechazadas quedan en la tabla de rechazos con su motivo.
-- [ ] Los totales de `dim_member` coinciden con los afiliados limpios más la fila 0.
+- [ ] Los totales de `dim_afiliado` coinciden con los afiliados limpios más la fila 0.
 
 **Rama:** `etl/CRO-10-dimensions`
 
@@ -261,7 +261,7 @@ CRO-8 puede hacerse en paralelo con CRO-6 y CRO-7.
 
 **Incluye**
 - `etl/transformations/facts/tr_fact_<name>.ktr`.
-- `fact_revenue` une los pagos de membresía (PostgreSQL) con las ventas (Excel).
+- `fact_ingresos` une los pagos de membresía (PostgreSQL) con las ventas (Excel).
 - `etl/jobs/jb_master.kjb`: staging, dimensiones, hechos y log; se detiene ante el primer error.
 
 **No incluye** reportes.
@@ -304,7 +304,7 @@ CRO-8 puede hacerse en paralelo con CRO-6 y CRO-7.
 
 **Incluye**
 - `powerbi/crossfit.pbix` con las 10 tablas y sus relaciones.
-- `dim_date` marcada como tabla de fechas.
+- `dim_tiempo` marcada como tabla de fechas.
 - Medidas: accesos, edad promedio de activos, solicitudes, inscripciones, ingresos totales y por servicios, CSAT % y tasa de cancelación.
 
 **No incluye** las páginas.

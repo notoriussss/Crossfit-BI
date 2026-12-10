@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-    GEN["Generador Python"] --> OLTP["PostgreSQL: crossfit_oltp"]
+    GEN["Generador Python"] --> OLTP["PostgreSQL: crossfit_transaccional"]
     GEN --> XLS["24 Excel mensuales (data/)"]
     OLTP --> PDI_STG["Pentaho (Staging)"]
     XLS --> PDI_STG
@@ -18,9 +18,9 @@ flowchart LR
 
 | Capa | Herramienta | Carpeta | Entrada | Salida |
 | --- | --- | --- | --- | --- |
-| Generación | Python 3 | `generator/` | Parámetros y semilla fija | Datos sintéticos en `crossfit_oltp` y `data/` |
+| Generación | Python 3 | `generator/` | Parámetros y semilla fija | Datos sintéticos en `crossfit_transaccional` y `data/` |
 | Fuentes | PostgreSQL / Excel | `db/oltp/`, `data/` | Datos operativos generados | Tablas OLTP y 24 archivos Excel mensuales |
-| Staging | Pentaho Data Integration | `etl/transformations/staging/` | `crossfit_oltp` y Excel en `data/` | Tablas en `dw_crossfit.stg` |
+| Staging | Pentaho Data Integration | `etl/transformations/staging/` | `crossfit_transaccional` y Excel en `data/` | Tablas en `dw_crossfit.stg` |
 | Data Warehouse | Pentaho Data Integration / PostgreSQL | `db/dw/`, `etl/transformations/dimensions/`, `etl/transformations/facts/` | Tablas en `dw_crossfit.stg` | Modelo dimensional en `dw_crossfit.dw` |
 | Visualización | Power BI Desktop | `powerbi/` | Esquema `dw_crossfit.dw` | Dashboards e indicadores gerenciales |
 
@@ -41,4 +41,4 @@ El job maestro (`etl/jobs/jb_master.kjb`) ejecuta una carga completa (vaciar y r
 - **Nomenclatura:** nombres de tablas y columnas en minúsculas con guion bajo (`snake_case`).
 - **Conexiones:** configuradas en Pentaho mediante variables en `kettle.properties`, sin credenciales dentro de los archivos `.ktr`.
 - **Datos generados:** `data/` no se versiona en Git; se regenera ejecutando el generador con semilla fija.
-- **Idioma:** carpetas, archivos, tablas, columnas y código en inglés; la documentación en español.
+- **Idioma:** nombres de base de datos, tablas y columnas en español; carpetas, archivos y código en inglés; documentación en español.
