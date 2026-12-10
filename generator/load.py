@@ -1,4 +1,4 @@
-"""Load generated OLTP CSVs into PostgreSQL (crossfit_oltp) via docker compose."""
+"""Load generated OLTP CSVs into PostgreSQL (crossfit_transaccional) via docker compose."""
 
 from __future__ import annotations
 
@@ -10,16 +10,16 @@ import sys
 
 # Tables in foreign-key dependency order with their serial primary key column
 TABLES_FK_ORDER = [
-    ("country", "country_id"),
-    ("branch", "branch_id"),
-    ("plan", "plan_id"),
-    ("service", "service_id"),
-    ("member", "member_id"),
-    ("enrollment", "enrollment_id"),
-    ("membership_payment", "payment_id"),
-    ("cancellation", "cancellation_id"),
-    ("check_in", "check_in_id"),
-    ("survey", "survey_id"),
+    ("pais", "id_pais"),
+    ("sede", "id_sede"),
+    ("plan", "id_plan"),
+    ("servicio", "id_servicio"),
+    ("afiliado", "id_afiliado"),
+    ("inscripcion", "id_inscripcion"),
+    ("pago_membresia", "id_pago"),
+    ("cancelacion", "id_cancelacion"),
+    ("acceso", "id_acceso"),
+    ("encuesta", "id_encuesta"),
 ]
 
 
@@ -56,7 +56,7 @@ def run_psql(
         "-U",
         user,
         "-d",
-        "crossfit_oltp",
+        "crossfit_transaccional",
     ]
     if extra_args:
         cmd.extend(extra_args)

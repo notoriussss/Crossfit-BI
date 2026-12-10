@@ -1,8 +1,8 @@
 """Synthetic data generator for the CROSS FIT BI project.
 
 Generates:
-- 10 CSV files in data/oltp/ for the crossfit_oltp PostgreSQL database
-- 24 monthly Excel workbooks in data/excel/ (sales_2024_01.xlsx .. sales_2025_12.xlsx)
+- 10 CSV files in data/oltp/ for the crossfit_transaccional PostgreSQL database
+- 24 monthly Excel workbooks in data/excel/ (ventas_2024_01.xlsx .. ventas_2025_12.xlsx)
 
 Uses a fixed random seed (default 42, configurable via --seed) so every run is
 100% deterministic and independent of the current date or hash randomization.
@@ -592,7 +592,7 @@ def generate_excel_files(
     by_member: dict[int, list[Enrollment]],
     excel_dir: Path,
 ) -> None:
-    """Generate 24 monthly Excel workbooks with Cafeteria, Store, Services sheets."""
+    """Generate 24 monthly Excel workbooks with Cafeteria, Tienda, Agendas sheets."""
     excel_dir.mkdir(parents=True, exist_ok=True)
     branch_info = {b[0]: (b[2], b[4]) for b in BRANCHES}
     branch_ids = [b[0] for b in BRANCHES]
@@ -600,8 +600,8 @@ def generate_excel_files(
 
     base_rows_per_month = 1600
     headers = [
-        "transaction_id", "date", "branch", "member_id",
-        "service", "detail", "quantity", "unit_price", "total_usd",
+        "id_transaccion", "fecha", "sede", "id_afiliado",
+        "servicio", "detalle", "cantidad", "precio_unitario", "total_usd",
     ]
 
     for year in (2024, 2025):
@@ -613,8 +613,8 @@ def generate_excel_files(
             n_rows = round(base_rows_per_month * MONTHLY_SEASONALITY[month])
             sheet_rows: dict[str, list[list]] = {
                 "Cafeteria": [],
-                "Store": [],
-                "Services": [],
+                "Tienda": [],
+                "Agendas": [],
             }
 
             tx_seq = 1
@@ -630,10 +630,10 @@ def generate_excel_files(
                 else:
                     # P4: In Europa, Cafetería dominates both row count and total_usd
                     if continent == "Europa":
-                        cat_choice = rng.choices(["Cafetería", "Tienda", "Services"], weights=[0.65, 0.12, 0.23], k=1)[0]
+                        cat_choice = rng.choices(["Cafetería", "Tienda", "Agendas"], weights=[0.65, 0.12, 0.23], k=1)[0]
                     else:
-                        cat_choice = rng.choices(["Cafetería", "Tienda", "Services"], weights=[0.50, 0.20, 0.30], k=1)[0]
-                    svc = rng.choice(OTHER_SERVICES) if cat_choice == "Services" else cat_choice
+                        cat_choice = rng.choices(["Cafetería", "Tienda", "Agendas"], weights=[0.50, 0.20, 0.30], k=1)[0]
+                    svc = rng.choice(OTHER_SERVICES) if cat_choice == "Agendas" else cat_choice
 
                 detail, unit_price = rng.choice(EXCEL_ITEMS[svc])
                 qty = rng.choices([1, 2, 3, 4], weights=[0.62, 0.25, 0.09, 0.04], k=1)[0]
@@ -645,7 +645,7 @@ def generate_excel_files(
                 out_branch = dirty_text(rng, b_name, allow_empty=False) if rng.random() < 0.01 else b_name
                 out_svc = dirty_text(rng, svc, allow_empty=False) if rng.random() < 0.01 else svc
 
-                sheet_name = "Cafeteria" if svc == "Cafetería" else ("Store" if svc == "Tienda" else "Services")
+                sheet_name = "Cafeteria" if svc == "Cafetería" else ("Tienda" if svc == "Tienda" else "Agendas")
                 row = [tx_id, fmt_date(d), out_branch, mem_id, out_svc, detail, qty, unit_price, total_usd]
                 return sheet_name, row
 
@@ -671,7 +671,7 @@ def generate_excel_files(
 
             wb = Workbook()
             first_sheet = True
-            for s_name in ("Cafeteria", "Store", "Services"):
+            for s_name in ("Cafeteria", "Tienda", "Agendas"):
                 ws = wb.active if first_sheet else wb.create_sheet(title=s_name)
                 if first_sheet:
                     ws.title = s_name
@@ -680,7 +680,7 @@ def generate_excel_files(
                 for row in sheet_rows[s_name]:
                     ws.append(row)
 
-            out_path = excel_dir / f"sales_{year}_{month:02d}.xlsx"
+            out_path = excel_dir / f"ventas_{year}_{month:02d}.xlsx"
             wb.save(out_path)
 
 
@@ -722,45 +722,45 @@ def main() -> None:
             cid += 1
 
     # Write 10 OLTP CSVs
-    write_csv(oltp_dir / "country.csv", ["country_id", "name", "continent"], COUNTRIES)
+    write_csv(oltp_dir / "pais.csv", ["id_pais", "nombre", "continente"], COUNTRIES)
     write_csv(
-        oltp_dir / "branch.csv",
-        ["branch_id", "country_id", "name", "city"],
+        oltp_dir / "sede.csv",
+        ["id_sede", "id_pais", "nombre", "ciudad"],
         [(b[0], b[1], b[2], b[3]) for b in BRANCHES],
     )
     write_csv(
         oltp_dir / "plan.csv",
-        ["plan_id", "name", "price_usd", "includes_pool", "restricted_hours"],
+        ["id_plan", "nombre", "precio_usd", "incluye_piscina", "horario_restringido"],
         [
             (p[0], p[1], f"{p[2]:.2f}", "true" if p[3] else "false", "true" if p[4] else "false")
             for p in PLANS
         ],
     )
-    write_csv(oltp_dir / "service.csv", ["service_id", "name"], SERVICES)
-    write_csv(oltp_dir / "member.csv", ["member_id", "name", "sex", "birth_date"], member_rows)
+    write_csv(oltp_dir / "servicio.csv", ["id_servicio", "nombre"], SERVICES)
+    write_csv(oltp_dir / "afiliado.csv", ["id_afiliado", "nombre", "sexo", "fecha_nacimiento"], member_rows)
     write_csv(
-        oltp_dir / "enrollment.csv",
-        ["enrollment_id", "member_id", "plan_id", "branch_id", "enrollment_date"],
+        oltp_dir / "inscripcion.csv",
+        ["id_inscripcion", "id_afiliado", "id_plan", "id_sede", "fecha_inscripcion"],
         enrollment_rows,
     )
     write_csv(
-        oltp_dir / "membership_payment.csv",
-        ["payment_id", "enrollment_id", "payment_date", "concept", "amount_usd"],
+        oltp_dir / "pago_membresia.csv",
+        ["id_pago", "id_inscripcion", "fecha_pago", "concepto", "monto_usd"],
         payments,
     )
     write_csv(
-        oltp_dir / "cancellation.csv",
-        ["cancellation_id", "enrollment_id", "cancellation_date", "reason"],
+        oltp_dir / "cancelacion.csv",
+        ["id_cancelacion", "id_inscripcion", "fecha_cancelacion", "motivo"],
         cancellation_rows,
     )
     write_csv(
-        oltp_dir / "check_in.csv",
-        ["check_in_id", "member_id", "branch_id", "check_in_date", "check_in_time"],
+        oltp_dir / "acceso.csv",
+        ["id_acceso", "id_afiliado", "id_sede", "fecha_acceso", "hora_acceso"],
         check_ins,
     )
     write_csv(
-        oltp_dir / "survey.csv",
-        ["survey_id", "member_id", "branch_id", "service_id", "survey_date", "score"],
+        oltp_dir / "encuesta.csv",
+        ["id_encuesta", "id_afiliado", "id_sede", "id_servicio", "fecha_encuesta", "puntaje"],
         surveys,
     )
 

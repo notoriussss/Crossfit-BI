@@ -17,22 +17,22 @@ from openpyxl import load_workbook
 
 
 EXPECTED_HEADERS = {
-    "country": ["country_id", "name", "continent"],
-    "branch": ["branch_id", "country_id", "name", "city"],
-    "plan": ["plan_id", "name", "price_usd", "includes_pool", "restricted_hours"],
-    "service": ["service_id", "name"],
-    "member": ["member_id", "name", "sex", "birth_date"],
-    "enrollment": ["enrollment_id", "member_id", "plan_id", "branch_id", "enrollment_date"],
-    "membership_payment": ["payment_id", "enrollment_id", "payment_date", "concept", "amount_usd"],
-    "cancellation": ["cancellation_id", "enrollment_id", "cancellation_date", "reason"],
-    "check_in": ["check_in_id", "member_id", "branch_id", "check_in_date", "check_in_time"],
-    "survey": ["survey_id", "member_id", "branch_id", "service_id", "survey_date", "score"],
+    "pais": ["id_pais", "nombre", "continente"],
+    "sede": ["id_sede", "id_pais", "nombre", "ciudad"],
+    "plan": ["id_plan", "nombre", "precio_usd", "incluye_piscina", "horario_restringido"],
+    "servicio": ["id_servicio", "nombre"],
+    "afiliado": ["id_afiliado", "nombre", "sexo", "fecha_nacimiento"],
+    "inscripcion": ["id_inscripcion", "id_afiliado", "id_plan", "id_sede", "fecha_inscripcion"],
+    "pago_membresia": ["id_pago", "id_inscripcion", "fecha_pago", "concepto", "monto_usd"],
+    "cancelacion": ["id_cancelacion", "id_inscripcion", "fecha_cancelacion", "motivo"],
+    "acceso": ["id_acceso", "id_afiliado", "id_sede", "fecha_acceso", "hora_acceso"],
+    "encuesta": ["id_encuesta", "id_afiliado", "id_sede", "id_servicio", "fecha_encuesta", "puntaje"],
 }
 
-EXCEL_SHEETS = ("Cafeteria", "Store", "Services")
+EXCEL_SHEETS = ("Cafeteria", "Tienda", "Agendas")
 EXCEL_COLUMNS = [
-    "transaction_id", "date", "branch", "member_id",
-    "service", "detail", "quantity", "unit_price", "total_usd",
+    "id_transaccion", "fecha", "sede", "id_afiliado",
+    "servicio", "detalle", "cantidad", "precio_unitario", "total_usd",
 ]
 
 DATE_RE = re.compile(r"^\d{2}/\d{2}/\d{4}$")
@@ -103,12 +103,12 @@ def main() -> None:
     if not schemas_ok:
         sys.exit(1)
 
-    countries = {int(r["country_id"]): r for r in tables["country"]}
-    branches = {int(r["branch_id"]): r for r in tables["branch"]}
-    plans = {int(r["plan_id"]): r for r in tables["plan"]}
-    services = {int(r["service_id"]): r for r in tables["service"]}
-    members = {int(r["member_id"]): r for r in tables["member"]}
-    enrollments = {int(r["enrollment_id"]): r for r in tables["enrollment"]}
+    countries = {int(r["id_pais"]): r for r in tables["pais"]}
+    branches = {int(r["id_sede"]): r for r in tables["sede"]}
+    plans = {int(r["id_plan"]): r for r in tables["plan"]}
+    services = {int(r["id_servicio"]): r for r in tables["servicio"]}
+    members = {int(r["id_afiliado"]): r for r in tables["afiliado"]}
+    enrollments = {int(r["id_inscripcion"]): r for r in tables["inscripcion"]}
 
     # 2. Catalog counts
     chk.check(
@@ -118,7 +118,7 @@ def main() -> None:
     )
     chk.check(
         "Branch names follow 'CROSS FIT <city>'",
-        all(b["name"] == f"CROSS FIT {b['city']}" for b in branches.values()),
+        all(b["nombre"] == f"CROSS FIT {b['ciudad']}" for b in branches.values()),
     )
 
     # 3. Approximate volumes (+/- 15%)
@@ -129,30 +129,30 @@ def main() -> None:
     chk.check("Enrollment count ~4,000 (+/-15%)", near(len(enrollments), 4000), str(len(enrollments)))
     chk.check(
         "Payment count ~50,000 (+/-15%)",
-        near(len(tables["membership_payment"]), 50000),
-        str(len(tables["membership_payment"])),
+        near(len(tables["pago_membresia"]), 50000),
+        str(len(tables["pago_membresia"])),
     )
     chk.check(
         "Check-in count ~150,000 (+/-15%)",
-        near(len(tables["check_in"]), 150000),
-        str(len(tables["check_in"])),
+        near(len(tables["acceso"]), 150000),
+        str(len(tables["acceso"])),
     )
     chk.check(
         "Cancellation count ~600 (+/-15%)",
-        near(len(tables["cancellation"]), 600),
-        str(len(tables["cancellation"])),
+        near(len(tables["cancelacion"]), 600),
+        str(len(tables["cancelacion"])),
     )
     chk.check(
         "Survey count ~6,000 (+/-15%)",
-        near(len(tables["survey"]), 6000),
-        str(len(tables["survey"])),
+        near(len(tables["encuesta"]), 6000),
+        str(len(tables["encuesta"])),
     )
 
     # 4. Date formats and ranges
     member_birth: dict[int, date] = {}
     dates_ok = True
     for mid, r in members.items():
-        d = parse_ddmmyyyy(r["birth_date"])
+        d = parse_ddmmyyyy(r["fecha_nacimiento"])
         if d is None:
             dates_ok = False
         else:
@@ -161,7 +161,7 @@ def main() -> None:
     enroll_date: dict[int, date] = {}
     has_2023_base = False
     for eid, r in enrollments.items():
-        d = parse_ddmmyyyy(r["enrollment_date"])
+        d = parse_ddmmyyyy(r["fecha_inscripcion"])
         if d is None or not (date(2023, 1, 1) <= d <= date(2025, 12, 31)):
             dates_ok = False
         else:
@@ -173,16 +173,16 @@ def main() -> None:
     at_most_one_cancel = True
     reasons_ok = True
     dirty_cancel_reasons = 0
-    for r in tables["cancellation"]:
-        eid = int(r["enrollment_id"])
+    for r in tables["cancelacion"]:
+        eid = int(r["id_inscripcion"])
         if eid in cancel_by_enroll:
             at_most_one_cancel = False
-        d = parse_ddmmyyyy(r["cancellation_date"])
+        d = parse_ddmmyyyy(r["fecha_cancelacion"])
         if d is None or not (date(2024, 1, 1) <= d <= date(2025, 12, 31)):
             dates_ok = False
         else:
             cancel_by_enroll[eid] = d
-        raw_reason = r["reason"]
+        raw_reason = r["motivo"]
         norm_reason = raw_reason.strip().lower()
         if raw_reason == "":
             dirty_cancel_reasons += 1
@@ -199,7 +199,7 @@ def main() -> None:
     # 5. Every member has at least one enrollment & no overlapping enrollments
     enroll_by_member: dict[int, list[dict[str, str]]] = defaultdict(list)
     for r in enrollments.values():
-        enroll_by_member[int(r["member_id"])].append(r)
+        enroll_by_member[int(r["id_afiliado"])].append(r)
 
     chk.check(
         "Every member has at least one enrollment",
@@ -207,17 +207,17 @@ def main() -> None:
         f"{len(enroll_by_member)}/{len(members)}",
     )
 
-    pase_plan_id = next(pid for pid, p in plans.items() if p["name"] == "Pase Diario")
-    student_plan_id = next(pid for pid, p in plans.items() if p["name"] == "Student")
+    pase_plan_id = next(pid for pid, p in plans.items() if p["nombre"] == "Pase Diario")
+    student_plan_id = next(pid for pid, p in plans.items() if p["nombre"] == "Student")
 
     no_overlaps = True
     pase_never_cancelled = True
     for mid, elist in enroll_by_member.items():
-        elist_sorted = sorted(elist, key=lambda x: enroll_date[int(x["enrollment_id"])])
+        elist_sorted = sorted(elist, key=lambda x: enroll_date[int(x["id_inscripcion"])])
         prev_end: date | None = None
         for er in elist_sorted:
-            eid = int(er["enrollment_id"])
-            pid = int(er["plan_id"])
+            eid = int(er["id_inscripcion"])
+            pid = int(er["id_plan"])
             s_d = enroll_date[eid]
             if pid == pase_plan_id and eid in cancel_by_enroll:
                 pase_never_cancelled = False
@@ -230,21 +230,21 @@ def main() -> None:
     chk.check("Pase Diario is never cancelled", pase_never_cancelled)
 
     # 6. Payment rules
-    plan_price = {pid: float(p["price_usd"]) for pid, p in plans.items()}
+    plan_price = {pid: float(p["precio_usd"]) for pid, p in plans.items()}
     payments_ok = True
     pase_payments_count: Counter[int] = Counter()
     oltp_rev_by_ym: defaultdict[tuple[int, int], float] = defaultdict(float)
 
-    for r in tables["membership_payment"]:
-        eid = int(r["enrollment_id"])
+    for r in tables["pago_membresia"]:
+        eid = int(r["id_inscripcion"])
         er = enrollments.get(eid)
-        d = parse_ddmmyyyy(r["payment_date"])
-        amt = float(r["amount_usd"])
-        concept = r["concept"]
+        d = parse_ddmmyyyy(r["fecha_pago"])
+        amt = float(r["monto_usd"])
+        concept = r["concepto"]
         if er is None or d is None or not (date(2024, 1, 1) <= d <= date(2025, 12, 31)):
             payments_ok = False
             continue
-        pid = int(er["plan_id"])
+        pid = int(er["id_plan"])
         if eid in cancel_by_enroll and d >= cancel_by_enroll[eid]:
             payments_ok = False
         if d < enroll_date[eid]:
@@ -264,7 +264,7 @@ def main() -> None:
                 payments_ok = False
         oltp_rev_by_ym[(d.year, d.month)] += amt
 
-    pase_eids = [eid for eid, er in enrollments.items() if int(er["plan_id"]) == pase_plan_id]
+    pase_eids = [eid for eid, er in enrollments.items() if int(er["id_plan"]) == pase_plan_id]
     chk.check(
         "Payment rules (dates, concepts, amounts, no post-cancel payments)",
         payments_ok and all(pase_payments_count[eid] == 1 for eid in pase_eids),
@@ -278,11 +278,11 @@ def main() -> None:
     ci_by_year_branch: defaultdict[int, Counter[int]] = defaultdict(Counter)
     ci_by_year_weekday: defaultdict[int, Counter[int]] = defaultdict(Counter)
 
-    for r in tables["check_in"]:
-        mid = int(r["member_id"])
-        b_id = int(r["branch_id"])
-        d = parse_ddmmyyyy(r["check_in_date"])
-        t_str = r["check_in_time"]
+    for r in tables["acceso"]:
+        mid = int(r["id_afiliado"])
+        b_id = int(r["id_sede"])
+        d = parse_ddmmyyyy(r["fecha_acceso"])
+        t_str = r["hora_acceso"]
         if d is None or not (date(2024, 1, 1) <= d <= date(2025, 12, 31)) or not TIME_RE.match(t_str):
             ci_covered = False
             continue
@@ -290,8 +290,8 @@ def main() -> None:
         # Find covering enrollment
         covering = None
         for er in enroll_by_member.get(mid, []):
-            eid = int(er["enrollment_id"])
-            pid = int(er["plan_id"])
+            eid = int(er["id_inscripcion"])
+            pid = int(er["id_plan"])
             s_d = enroll_date[eid]
             if pid == pase_plan_id:
                 if d == s_d:
@@ -307,12 +307,12 @@ def main() -> None:
             ci_covered = False
             continue
 
-        if int(covering["branch_id"]) != b_id:
+        if int(covering["id_sede"]) != b_id:
             ci_elsewhere += 1
 
         hh, mm, ss = (int(x) for x in t_str.split(":"))
         mins = hh * 60 + mm
-        if int(covering["plan_id"]) == student_plan_id:
+        if int(covering["id_plan"]) == student_plan_id:
             if not (9 * 60 <= mins <= 16 * 60):
                 ci_hours_ok = False
         else:
@@ -323,7 +323,7 @@ def main() -> None:
         ci_by_year_branch[d.year][b_id] += 1
         ci_by_year_weekday[d.year][d.weekday()] += 1
 
-    elsewhere_pct = ci_elsewhere / max(1, len(tables["check_in"]))
+    elsewhere_pct = ci_elsewhere / max(1, len(tables["acceso"]))
     min_ci_bm = min(
         ci_branch_month[(y, m, b_id)]
         for y in (2024, 2025)
@@ -344,33 +344,33 @@ def main() -> None:
     survey_general = 0
     survey_sat_total = 0
     survey_by_ym: defaultdict[tuple[int, int], list[int]] = defaultdict(list)
-    for r in tables["survey"]:
-        d = parse_ddmmyyyy(r["survey_date"])
-        sc = int(r["score"])
+    for r in tables["encuesta"]:
+        d = parse_ddmmyyyy(r["fecha_encuesta"])
+        sc = int(r["puntaje"])
         if d is None or not (date(2024, 1, 1) <= d <= date(2025, 12, 31)) or not (1 <= sc <= 5):
             survey_scores_ok = False
             continue
-        if r["service_id"] == "":
+        if r["id_servicio"] == "":
             survey_general += 1
         if sc >= 4:
             survey_sat_total += 1
         survey_by_ym[(d.year, d.month)].append(sc)
 
-    gen_pct = survey_general / max(1, len(tables["survey"]))
-    sat_pct = survey_sat_total / max(1, len(tables["survey"]))
+    gen_pct = survey_general / max(1, len(tables["encuesta"]))
+    sat_pct = survey_sat_total / max(1, len(tables["encuesta"]))
     month_sat_ok = all(
         0.70 <= sum(1 for s in scs if s >= 4) / len(scs) <= 0.90
         for scs in survey_by_ym.values()
     )
     chk.check("Survey scores 1-5 and dates in 2024-2025", survey_scores_ok)
-    chk.check("About 30% general surveys (no service_id)", 0.22 <= gen_pct <= 0.38, f"{gen_pct:.2%}")
+    chk.check("About 30% general surveys (no id_servicio)", 0.22 <= gen_pct <= 0.38, f"{gen_pct:.2%}")
     chk.check("Overall 4-5 survey share ~80% and each month 70-90%", 0.75 <= sat_pct <= 0.85 and month_sat_ok, f"{sat_pct:.2%}")
 
     # 9. Dirty data checks in OLTP
-    dirty_names = sum(1 for r in members.values() if r["name"] != r["name"].strip() or r["name"].islower() or r["name"].isupper())
-    dirty_sex = sum(1 for r in members.values() if r["sex"] not in ("M", "F"))
-    non_empty_names = all(r["name"].strip() != "" for r in members.values())
-    chk.check("Dirty data present in member.name, member.sex, cancellation.reason (and name never empty)",
+    dirty_names = sum(1 for r in members.values() if r["nombre"] != r["nombre"].strip() or r["nombre"].islower() or r["nombre"].isupper())
+    dirty_sex = sum(1 for r in members.values() if r["sexo"] not in ("M", "F"))
+    non_empty_names = all(r["nombre"].strip() != "" for r in members.values())
+    chk.check("Dirty data present in afiliado.nombre, afiliado.sexo, cancelacion.motivo (and nombre never empty)",
               non_empty_names and dirty_names > 0 and dirty_sex > 0 and dirty_cancel_reasons > 0,
               f"names={dirty_names}, sex={dirty_sex}, reasons={dirty_cancel_reasons}")
 
@@ -382,8 +382,8 @@ def main() -> None:
     total_excel_rows_raw = 0
     excel_amounts_ok = True
     excel_dates_ok = True
-    excel_branch_names_norm = {b["name"].strip().lower(): b for b in branches.values()}
-    excel_service_names_norm = {s["name"].strip().lower(): s["name"] for s in services.values()}
+    excel_branch_names_norm = {b["nombre"].strip().lower(): b for b in branches.values()}
+    excel_service_names_norm = {s["nombre"].strip().lower(): s["nombre"] for s in services.values()}
 
     sales_branch_month: Counter[tuple[int, int, int]] = Counter()
     excel_rev_by_ym: defaultdict[tuple[int, int], float] = defaultdict(float)
@@ -393,7 +393,7 @@ def main() -> None:
 
     for year in (2024, 2025):
         for month in range(1, 13):
-            fpath = excel_dir / f"sales_{year}_{month:02d}.xlsx"
+            fpath = excel_dir / f"ventas_{year}_{month:02d}.xlsx"
             if not fpath.exists():
                 excel_files_ok = False
                 continue
@@ -437,7 +437,7 @@ def main() -> None:
                     s_str = str(raw_svc)
                     b_norm = b_str.strip().lower()
                     s_norm = s_str.strip().lower()
-                    if b_str != b_str.strip() or b_str != excel_branch_names_norm.get(b_norm, {}).get("name", ""):
+                    if b_str != b_str.strip() or b_str != excel_branch_names_norm.get(b_norm, {}).get("nombre", ""):
                         dirty_excel_strings += 1
                     if s_str != s_str.strip() or s_str != excel_service_names_norm.get(s_norm, ""):
                         dirty_excel_strings += 1
@@ -454,9 +454,9 @@ def main() -> None:
                     if abs(float(tot) - float(qty) * float(unit_p)) > 0.01:
                         excel_amounts_ok = False
 
-                    b_id = int(b_rec["branch_id"])
-                    c_id = int(b_rec["country_id"])
-                    continent = countries[c_id]["continent"]
+                    b_id = int(b_rec["id_sede"])
+                    c_id = int(b_rec["id_pais"])
+                    continent = countries[c_id]["continente"]
                     sales_branch_month[(year, month, b_id)] += 1
                     excel_rev_by_ym[(year, month)] += float(tot)
 
@@ -475,7 +475,7 @@ def main() -> None:
     )
     chk.check("All 24 Excel files exist with exact sheets and columns", excel_files_ok)
     chk.check("Excel dates valid dd/mm/yyyy inside each file's month", excel_dates_ok)
-    chk.check("Excel total_usd == quantity * unit_price", excel_amounts_ok)
+    chk.check("Excel total_usd == cantidad * precio_unitario", excel_amounts_ok)
     chk.check(
         "Excel dirty strings and ~1% duplicate rows present",
         dirty_excel_strings > 0 and dup_rows > 0,
@@ -484,8 +484,8 @@ def main() -> None:
     chk.check("At least 10 sales per branch every month", min_sales_bm >= 10, f"min={min_sales_bm}")
 
     # 11. Seeded results (must hold in 2024 and 2025 separately, no ties)
-    america_branches = {bid for bid, b in branches.items() if countries[int(b["country_id"])]["continent"] == "América"}
-    miami_id = next(bid for bid, b in branches.items() if b["name"] == "CROSS FIT Miami")
+    america_branches = {bid for bid, b in branches.items() if countries[int(b["id_pais"])]["continente"] == "América"}
+    miami_id = next(bid for bid, b in branches.items() if b["nombre"] == "CROSS FIT Miami")
 
     p1_ok = True
     for y in (2024, 2025):
@@ -506,15 +506,15 @@ def main() -> None:
     ages_by_cont: defaultdict[str, list[int]] = defaultdict(list)
     cutoff = date(2025, 12, 31)
     for mid, elist in enroll_by_member.items():
-        elist_sorted = sorted(elist, key=lambda x: (enroll_date[int(x["enrollment_id"])], int(x["enrollment_id"])))
+        elist_sorted = sorted(elist, key=lambda x: (enroll_date[int(x["id_inscripcion"])], int(x["id_inscripcion"])))
         latest_any = elist_sorted[-1]
-        continent = countries[int(branches[int(latest_any["branch_id"])]["country_id"])]["continent"]
+        continent = countries[int(branches[int(latest_any["id_sede"])]["id_pais"])]["continente"]
 
-        non_pase = [er for er in elist_sorted if int(er["plan_id"]) != pase_plan_id]
+        non_pase = [er for er in elist_sorted if int(er["id_plan"]) != pase_plan_id]
         if not non_pase:
             continue
         latest_non_pase = non_pase[-1]
-        if int(latest_non_pase["enrollment_id"]) in cancel_by_enroll:
+        if int(latest_non_pase["id_inscripcion"]) in cancel_by_enroll:
             continue
 
         bd = member_birth[mid]
@@ -546,7 +546,7 @@ def main() -> None:
         cnts: Counter[str] = Counter()
         for eid, er in enrollments.items():
             if enroll_date[eid].year == y:
-                cnts[plans[int(er["plan_id"])]["name"]] += 1
+                cnts[plans[int(er["id_plan"])]["nombre"]] += 1
         ranked = sorted(((cnt, name) for name, cnt in cnts.items()), reverse=True)
         if ranked[0][1] != "Black" or ranked[0][0] <= ranked[1][0]:
             p5_ok = False
