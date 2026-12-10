@@ -19,6 +19,54 @@ docker compose up -d
 
 > **Nota:** Los scripts SQL en `db/init/` se ejecutan únicamente la primera vez que se crea el volumen de PostgreSQL (`pgdata`).
 
+La base queda en `127.0.0.1`, en el puerto `POSTGRES_PORT` de `.env`. Si ya tienes un PostgreSQL usando el 5432, define `POSTGRES_PORT=5433`.
+
+Comprobar que está en marcha y que existen los esquemas:
+
+```powershell
+docker compose ps
+```
+
+```powershell
+docker compose exec postgres psql -U crossfit -d dw_crossfit -c "\dn"
+```
+
+Generar los datos (CSV y 24 Excel en `data/`), verificarlos y cargarlos en `crossfit_oltp`. La carga borra y recrea las tablas de origen:
+
+```powershell
+pip install -r requirements.txt
+```
+
+```powershell
+python generator/generate.py
+```
+
+```powershell
+python generator/check.py
+```
+
+```powershell
+python generator/load.py
+```
+
+Crear las tablas de staging y del DW (borra las que haya):
+
+```powershell
+Get-Content -Raw -Encoding utf8 db/dw/01_create_staging.sql, db/dw/02_create_dw.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U crossfit -d dw_crossfit
+```
+
+Detener sin perder datos:
+
+```powershell
+docker compose down
+```
+
+Empezar de cero. **Borra todos los datos** del proyecto:
+
+```powershell
+docker compose down -v
+```
+
 ## Estructura del repositorio
 
 | Carpeta | Contenido |
