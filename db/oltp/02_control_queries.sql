@@ -1,38 +1,38 @@
--- Control queries for crossfit_oltp
+-- Control queries for crossfit_transaccional
 -- Verifies table row counts and the seeded business results (2024 and 2025).
 
 -- 1. Row counts for all 10 source tables
-SELECT 'country' AS table_name, COUNT(*) AS row_count FROM country
-UNION ALL SELECT 'branch', COUNT(*) FROM branch
+SELECT 'pais' AS table_name, COUNT(*) AS row_count FROM pais
+UNION ALL SELECT 'sede', COUNT(*) FROM sede
 UNION ALL SELECT 'plan', COUNT(*) FROM plan
-UNION ALL SELECT 'service', COUNT(*) FROM service
-UNION ALL SELECT 'member', COUNT(*) FROM member
-UNION ALL SELECT 'enrollment', COUNT(*) FROM enrollment
-UNION ALL SELECT 'membership_payment', COUNT(*) FROM membership_payment
-UNION ALL SELECT 'cancellation', COUNT(*) FROM cancellation
-UNION ALL SELECT 'check_in', COUNT(*) FROM check_in
-UNION ALL SELECT 'survey', COUNT(*) FROM survey
+UNION ALL SELECT 'servicio', COUNT(*) FROM servicio
+UNION ALL SELECT 'afiliado', COUNT(*) FROM afiliado
+UNION ALL SELECT 'inscripcion', COUNT(*) FROM inscripcion
+UNION ALL SELECT 'pago_membresia', COUNT(*) FROM pago_membresia
+UNION ALL SELECT 'cancelacion', COUNT(*) FROM cancelacion
+UNION ALL SELECT 'acceso', COUNT(*) FROM acceso
+UNION ALL SELECT 'encuesta', COUNT(*) FROM encuesta
 ORDER BY table_name;
 
 -- 2. P1: Check-ins by branch in América (2024 and 2025 separately; CROSS FIT Miami #1)
 SELECT
-    EXTRACT(YEAR FROM TO_DATE(ci.check_in_date, 'DD/MM/YYYY'))::int AS year,
-    b.name AS branch,
+    EXTRACT(YEAR FROM TO_DATE(a.fecha_acceso, 'DD/MM/YYYY'))::int AS year,
+    s.nombre AS branch,
     COUNT(*) AS check_ins
-FROM check_in ci
-JOIN branch b ON b.branch_id = ci.branch_id
-JOIN country c ON c.country_id = b.country_id
-WHERE c.continent = 'América'
+FROM acceso a
+JOIN sede s ON s.id_sede = a.id_sede
+JOIN pais p ON p.id_pais = s.id_pais
+WHERE p.continente = 'América'
 GROUP BY 1, 2
 ORDER BY 1, 3 DESC;
 
 -- 3. P2: Check-ins by weekday chain-wide (2024 and 2025 separately; Monday = 1 is #1)
 SELECT
-    EXTRACT(YEAR FROM TO_DATE(check_in_date, 'DD/MM/YYYY'))::int AS year,
-    EXTRACT(ISODOW FROM TO_DATE(check_in_date, 'DD/MM/YYYY'))::int AS iso_weekday,
-    TO_CHAR(TO_DATE(check_in_date, 'DD/MM/YYYY'), 'TMDay') AS weekday_name,
+    EXTRACT(YEAR FROM TO_DATE(fecha_acceso, 'DD/MM/YYYY'))::int AS year,
+    EXTRACT(ISODOW FROM TO_DATE(fecha_acceso, 'DD/MM/YYYY'))::int AS iso_weekday,
+    TO_CHAR(TO_DATE(fecha_acceso, 'DD/MM/YYYY'), 'TMDay') AS weekday_name,
     COUNT(*) AS check_ins
-FROM check_in
+FROM acceso
 GROUP BY 1, 2, 3
 ORDER BY 1, 4 DESC;
 
@@ -41,82 +41,82 @@ ORDER BY 1, 4 DESC;
 -- Continent = branch of the member's most recent enrollment (any plan).
 WITH ranked_all AS (
     SELECT
-        e.member_id,
-        e.branch_id,
+        i.id_afiliado,
+        i.id_sede,
         ROW_NUMBER() OVER (
-            PARTITION BY e.member_id
-            ORDER BY TO_DATE(e.enrollment_date, 'DD/MM/YYYY') DESC, e.enrollment_id DESC
+            PARTITION BY i.id_afiliado
+            ORDER BY TO_DATE(i.fecha_inscripcion, 'DD/MM/YYYY') DESC, i.id_inscripcion DESC
         ) AS rn_all
-    FROM enrollment e
+    FROM inscripcion i
 ),
 ranked_monthly AS (
     SELECT
-        e.member_id,
-        e.enrollment_id,
+        i.id_afiliado,
+        i.id_inscripcion,
         ROW_NUMBER() OVER (
-            PARTITION BY e.member_id
-            ORDER BY TO_DATE(e.enrollment_date, 'DD/MM/YYYY') DESC, e.enrollment_id DESC
+            PARTITION BY i.id_afiliado
+            ORDER BY TO_DATE(i.fecha_inscripcion, 'DD/MM/YYYY') DESC, i.id_inscripcion DESC
         ) AS rn_monthly
-    FROM enrollment e
-    JOIN plan p ON p.plan_id = e.plan_id
-    WHERE p.name <> 'Pase Diario'
+    FROM inscripcion i
+    JOIN plan p ON p.id_plan = i.id_plan
+    WHERE p.nombre <> 'Pase Diario'
 ),
 active_members AS (
     SELECT
-        ra.member_id,
-        co.continent,
-        EXTRACT(YEAR FROM AGE(DATE '2025-12-31', TO_DATE(m.birth_date, 'DD/MM/YYYY')))::int AS age_at_cutoff
+        ra.id_afiliado,
+        pa.continente,
+        EXTRACT(YEAR FROM AGE(DATE '2025-12-31', TO_DATE(af.fecha_nacimiento, 'DD/MM/YYYY')))::int AS age_at_cutoff
     FROM ranked_all ra
-    JOIN branch b ON b.branch_id = ra.branch_id
-    JOIN country co ON co.country_id = b.country_id
-    JOIN ranked_monthly rm ON rm.member_id = ra.member_id AND rm.rn_monthly = 1
-    JOIN member m ON m.member_id = ra.member_id
-    LEFT JOIN cancellation ca ON ca.enrollment_id = rm.enrollment_id
+    JOIN sede s ON s.id_sede = ra.id_sede
+    JOIN pais pa ON pa.id_pais = s.id_pais
+    JOIN ranked_monthly rm ON rm.id_afiliado = ra.id_afiliado AND rm.rn_monthly = 1
+    JOIN afiliado af ON af.id_afiliado = ra.id_afiliado
+    LEFT JOIN cancelacion ca ON ca.id_inscripcion = rm.id_inscripcion
     WHERE ra.rn_all = 1
-      AND ca.cancellation_id IS NULL
+      AND ca.id_cancelacion IS NULL
 )
 SELECT
-    continent,
+    continente,
     COUNT(*) AS active_members,
     ROUND(AVG(age_at_cutoff), 2) AS avg_age_2025_12_31
 FROM active_members
-GROUP BY continent
-ORDER BY continent;
+GROUP BY continente
+ORDER BY continente;
 
 -- 5. P5: Enrollments by plan per year (2024 and 2025; Black #1, Corporativo last)
 SELECT
-    EXTRACT(YEAR FROM TO_DATE(e.enrollment_date, 'DD/MM/YYYY'))::int AS year,
-    p.name AS plan,
+    EXTRACT(YEAR FROM TO_DATE(i.fecha_inscripcion, 'DD/MM/YYYY'))::int AS year,
+    p.nombre AS plan,
     COUNT(*) AS enrollments
-FROM enrollment e
-JOIN plan p ON p.plan_id = e.plan_id
-WHERE EXTRACT(YEAR FROM TO_DATE(e.enrollment_date, 'DD/MM/YYYY')) IN (2024, 2025)
+FROM inscripcion i
+JOIN plan p ON p.id_plan = i.id_plan
+WHERE EXTRACT(YEAR FROM TO_DATE(i.fecha_inscripcion, 'DD/MM/YYYY')) IN (2024, 2025)
 GROUP BY 1, 2
 ORDER BY 1, 3 DESC;
 
 -- 6. P9 (OLTP membership payments): Monthly membership revenue (Jan highest, Dec lowest)
 SELECT
-    EXTRACT(YEAR FROM TO_DATE(payment_date, 'DD/MM/YYYY'))::int AS year,
-    EXTRACT(MONTH FROM TO_DATE(payment_date, 'DD/MM/YYYY'))::int AS month,
+    EXTRACT(YEAR FROM TO_DATE(fecha_pago, 'DD/MM/YYYY'))::int AS year,
+    EXTRACT(MONTH FROM TO_DATE(fecha_pago, 'DD/MM/YYYY'))::int AS month,
     COUNT(*) AS payments,
-    ROUND(SUM(amount_usd), 2) AS membership_revenue_usd
-FROM membership_payment
+    ROUND(SUM(monto_usd), 2) AS membership_revenue_usd
+FROM pago_membresia
 GROUP BY 1, 2
 ORDER BY 1, 4 DESC;
 
 -- 7. Quality & CSAT summary (normalizing dirty text before grouping)
 SELECT
-    EXTRACT(YEAR FROM TO_DATE(survey_date, 'DD/MM/YYYY'))::int AS year,
+    EXTRACT(YEAR FROM TO_DATE(fecha_encuesta, 'DD/MM/YYYY'))::int AS year,
     COUNT(*) AS total_surveys,
-    ROUND(100.0 * COUNT(*) FILTER (WHERE service_id IS NULL) / COUNT(*), 2) AS pct_general,
-    ROUND(100.0 * COUNT(*) FILTER (WHERE score >= 4) / COUNT(*), 2) AS csat_pct
-FROM survey
+    ROUND(100.0 * COUNT(*) FILTER (WHERE id_servicio IS NULL) / COUNT(*), 2) AS pct_general,
+    ROUND(100.0 * COUNT(*) FILTER (WHERE puntaje >= 4) / COUNT(*), 2) AS csat_pct
+FROM encuesta
 GROUP BY 1
 ORDER BY 1;
 
 SELECT
-    COALESCE(NULLIF(INITCAP(TRIM(reason)), ''), '(Sin motivo)') AS normalized_reason,
+    COALESCE(NULLIF(INITCAP(TRIM(motivo)), ''), '(Sin motivo)') AS normalized_reason,
     COUNT(*) AS cancellations
-FROM cancellation
+FROM cancelacion
 GROUP BY 1
 ORDER BY 2 DESC;

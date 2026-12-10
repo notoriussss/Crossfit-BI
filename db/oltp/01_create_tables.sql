@@ -1,111 +1,111 @@
--- Source database schema for crossfit_oltp (PostgreSQL 17, schema public)
+-- Source database schema for crossfit_transaccional (PostgreSQL 17, schema public)
 -- Rerunnable: drops tables in dependency order and recreates them in a single transaction.
 
 BEGIN;
 
-DROP TABLE IF EXISTS survey;
-DROP TABLE IF EXISTS check_in;
-DROP TABLE IF EXISTS cancellation;
-DROP TABLE IF EXISTS membership_payment;
-DROP TABLE IF EXISTS enrollment;
-DROP TABLE IF EXISTS member;
-DROP TABLE IF EXISTS service;
+DROP TABLE IF EXISTS encuesta;
+DROP TABLE IF EXISTS acceso;
+DROP TABLE IF EXISTS cancelacion;
+DROP TABLE IF EXISTS pago_membresia;
+DROP TABLE IF EXISTS inscripcion;
+DROP TABLE IF EXISTS afiliado;
+DROP TABLE IF EXISTS servicio;
 DROP TABLE IF EXISTS plan;
-DROP TABLE IF EXISTS branch;
-DROP TABLE IF EXISTS country;
+DROP TABLE IF EXISTS sede;
+DROP TABLE IF EXISTS pais;
 
 -- ============================================================================
 -- Catalogs
 -- ============================================================================
 
-CREATE TABLE country (
-    country_id serial       PRIMARY KEY,
-    name       varchar(60)  NOT NULL UNIQUE,
-    continent  varchar(10)  NOT NULL
+CREATE TABLE pais (
+    id_pais    serial       PRIMARY KEY,
+    nombre     varchar(60)  NOT NULL UNIQUE,
+    continente varchar(10)  NOT NULL
 );
 
-CREATE TABLE branch (
-    branch_id  serial       PRIMARY KEY,
-    country_id integer      NOT NULL REFERENCES country(country_id),
-    name       varchar(80)  NOT NULL UNIQUE,
-    city       varchar(60)  NOT NULL
+CREATE TABLE sede (
+    id_sede  serial       PRIMARY KEY,
+    id_pais  integer      NOT NULL REFERENCES pais(id_pais),
+    nombre   varchar(80)  NOT NULL UNIQUE,
+    ciudad   varchar(60)  NOT NULL
 );
 
 CREATE TABLE plan (
-    plan_id          serial       PRIMARY KEY,
-    name             varchar(30)  NOT NULL UNIQUE,
-    price_usd        numeric(8,2) NOT NULL,
-    includes_pool    boolean      NOT NULL DEFAULT false,
-    restricted_hours boolean      NOT NULL DEFAULT false
+    id_plan             serial       PRIMARY KEY,
+    nombre              varchar(30)  NOT NULL UNIQUE,
+    precio_usd          numeric(8,2) NOT NULL,
+    incluye_piscina     boolean      NOT NULL DEFAULT false,
+    horario_restringido boolean      NOT NULL DEFAULT false
 );
 
-CREATE TABLE service (
-    service_id serial       PRIMARY KEY,
-    name       varchar(40)  NOT NULL UNIQUE
+CREATE TABLE servicio (
+    id_servicio serial       PRIMARY KEY,
+    nombre      varchar(40)  NOT NULL UNIQUE
 );
 
 -- ============================================================================
 -- Operations
 -- ============================================================================
 
-CREATE TABLE member (
-    member_id  serial       PRIMARY KEY,
-    name       varchar(100) NOT NULL,
-    sex        varchar(10),
-    birth_date varchar(10)  NOT NULL -- dd/mm/yyyy
+CREATE TABLE afiliado (
+    id_afiliado      serial       PRIMARY KEY,
+    nombre           varchar(100) NOT NULL,
+    sexo             varchar(10),
+    fecha_nacimiento varchar(10)  NOT NULL -- dd/mm/yyyy
 );
 
-CREATE TABLE enrollment (
-    enrollment_id   serial      PRIMARY KEY,
-    member_id       integer     NOT NULL REFERENCES member(member_id),
-    plan_id         integer     NOT NULL REFERENCES plan(plan_id),
-    branch_id       integer     NOT NULL REFERENCES branch(branch_id),
-    enrollment_date varchar(10) NOT NULL -- dd/mm/yyyy
+CREATE TABLE inscripcion (
+    id_inscripcion    serial      PRIMARY KEY,
+    id_afiliado       integer     NOT NULL REFERENCES afiliado(id_afiliado),
+    id_plan           integer     NOT NULL REFERENCES plan(id_plan),
+    id_sede           integer     NOT NULL REFERENCES sede(id_sede),
+    fecha_inscripcion varchar(10) NOT NULL -- dd/mm/yyyy
 );
 
-CREATE INDEX idx_enrollment_member_id ON enrollment (member_id);
-CREATE INDEX idx_enrollment_plan_id   ON enrollment (plan_id);
-CREATE INDEX idx_enrollment_branch_id ON enrollment (branch_id);
+CREATE INDEX idx_inscripcion_id_afiliado ON inscripcion (id_afiliado);
+CREATE INDEX idx_inscripcion_id_plan     ON inscripcion (id_plan);
+CREATE INDEX idx_inscripcion_id_sede     ON inscripcion (id_sede);
 
-CREATE TABLE membership_payment (
-    payment_id    serial        PRIMARY KEY,
-    enrollment_id integer       NOT NULL REFERENCES enrollment(enrollment_id),
-    payment_date  varchar(10)   NOT NULL, -- dd/mm/yyyy
-    concept       varchar(12)   NOT NULL,
-    amount_usd    numeric(10,2) NOT NULL
+CREATE TABLE pago_membresia (
+    id_pago        serial        PRIMARY KEY,
+    id_inscripcion integer       NOT NULL REFERENCES inscripcion(id_inscripcion),
+    fecha_pago     varchar(10)   NOT NULL, -- dd/mm/yyyy
+    concepto       varchar(12)   NOT NULL,
+    monto_usd      numeric(10,2) NOT NULL
 );
 
-CREATE INDEX idx_membership_payment_enrollment_id ON membership_payment (enrollment_id);
+CREATE INDEX idx_pago_membresia_id_inscripcion ON pago_membresia (id_inscripcion);
 
-CREATE TABLE cancellation (
-    cancellation_id   serial      PRIMARY KEY,
-    enrollment_id     integer     NOT NULL UNIQUE REFERENCES enrollment(enrollment_id),
-    cancellation_date varchar(10) NOT NULL, -- dd/mm/yyyy
-    reason            varchar(60)
+CREATE TABLE cancelacion (
+    id_cancelacion    serial      PRIMARY KEY,
+    id_inscripcion    integer     NOT NULL UNIQUE REFERENCES inscripcion(id_inscripcion),
+    fecha_cancelacion varchar(10) NOT NULL, -- dd/mm/yyyy
+    motivo            varchar(60)
 );
 
-CREATE TABLE check_in (
-    check_in_id   bigserial   PRIMARY KEY,
-    member_id     integer     NOT NULL REFERENCES member(member_id),
-    branch_id     integer     NOT NULL REFERENCES branch(branch_id),
-    check_in_date varchar(10) NOT NULL, -- dd/mm/yyyy
-    check_in_time time        NOT NULL
+CREATE TABLE acceso (
+    id_acceso    bigserial   PRIMARY KEY,
+    id_afiliado  integer     NOT NULL REFERENCES afiliado(id_afiliado),
+    id_sede      integer     NOT NULL REFERENCES sede(id_sede),
+    fecha_acceso varchar(10) NOT NULL, -- dd/mm/yyyy
+    hora_acceso  time        NOT NULL
 );
 
-CREATE INDEX idx_check_in_member_id ON check_in (member_id);
-CREATE INDEX idx_check_in_branch_id ON check_in (branch_id);
+CREATE INDEX idx_acceso_id_afiliado ON acceso (id_afiliado);
+CREATE INDEX idx_acceso_id_sede     ON acceso (id_sede);
 
-CREATE TABLE survey (
-    survey_id   serial      PRIMARY KEY,
-    member_id   integer     NOT NULL REFERENCES member(member_id),
-    branch_id   integer     NOT NULL REFERENCES branch(branch_id),
-    service_id  integer     REFERENCES service(service_id),
-    survey_date varchar(10) NOT NULL, -- dd/mm/yyyy
-    score       smallint    NOT NULL CHECK (score BETWEEN 1 AND 5)
+CREATE TABLE encuesta (
+    id_encuesta    serial      PRIMARY KEY,
+    id_afiliado    integer     NOT NULL REFERENCES afiliado(id_afiliado),
+    id_sede        integer     NOT NULL REFERENCES sede(id_sede),
+    id_servicio    integer     REFERENCES servicio(id_servicio),
+    fecha_encuesta varchar(10) NOT NULL, -- dd/mm/yyyy
+    puntaje        smallint    NOT NULL CHECK (puntaje BETWEEN 1 AND 5)
 );
 
-CREATE INDEX idx_survey_member_id  ON survey (member_id);
-CREATE INDEX idx_survey_branch_id  ON survey (branch_id);
-CREATE INDEX idx_survey_service_id ON survey (service_id);
+CREATE INDEX idx_encuesta_id_afiliado ON encuesta (id_afiliado);
+CREATE INDEX idx_encuesta_id_sede     ON encuesta (id_sede);
+CREATE INDEX idx_encuesta_id_servicio ON encuesta (id_servicio);
 
 COMMIT;

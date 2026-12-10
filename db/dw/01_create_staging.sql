@@ -3,97 +3,97 @@
 
 BEGIN;
 
-DROP TABLE IF EXISTS stg.etl_reject;
-DROP TABLE IF EXISTS stg.etl_log;
-DROP TABLE IF EXISTS stg.services;
-DROP TABLE IF EXISTS stg.store;
+DROP TABLE IF EXISTS stg.rechazo_etl;
+DROP TABLE IF EXISTS stg.log_etl;
+DROP TABLE IF EXISTS stg.agendas;
+DROP TABLE IF EXISTS stg.tienda;
 DROP TABLE IF EXISTS stg.cafeteria;
-DROP TABLE IF EXISTS stg.survey;
-DROP TABLE IF EXISTS stg.check_in;
-DROP TABLE IF EXISTS stg.cancellation;
-DROP TABLE IF EXISTS stg.membership_payment;
-DROP TABLE IF EXISTS stg.enrollment;
-DROP TABLE IF EXISTS stg.member;
-DROP TABLE IF EXISTS stg.service;
+DROP TABLE IF EXISTS stg.encuesta;
+DROP TABLE IF EXISTS stg.acceso;
+DROP TABLE IF EXISTS stg.cancelacion;
+DROP TABLE IF EXISTS stg.pago_membresia;
+DROP TABLE IF EXISTS stg.inscripcion;
+DROP TABLE IF EXISTS stg.afiliado;
+DROP TABLE IF EXISTS stg.servicio;
 DROP TABLE IF EXISTS stg.plan;
-DROP TABLE IF EXISTS stg.branch;
-DROP TABLE IF EXISTS stg.country;
+DROP TABLE IF EXISTS stg.sede;
+DROP TABLE IF EXISTS stg.pais;
 
 -- ============================================================================
 -- Source OLTP staging tables (all text, no constraints)
 -- ============================================================================
 
-CREATE TABLE stg.country (
-    country_id text,
-    name       text,
-    continent  text
+CREATE TABLE stg.pais (
+    id_pais    text,
+    nombre     text,
+    continente text
 );
 
-CREATE TABLE stg.branch (
-    branch_id  text,
-    country_id text,
-    name       text,
-    city       text
+CREATE TABLE stg.sede (
+    id_sede text,
+    id_pais text,
+    nombre  text,
+    ciudad  text
 );
 
 CREATE TABLE stg.plan (
-    plan_id          text,
-    name             text,
-    price_usd        text,
-    includes_pool    text,
-    restricted_hours text
+    id_plan             text,
+    nombre              text,
+    precio_usd          text,
+    incluye_piscina     text,
+    horario_restringido text
 );
 
-CREATE TABLE stg.service (
-    service_id text,
-    name       text
+CREATE TABLE stg.servicio (
+    id_servicio text,
+    nombre      text
 );
 
-CREATE TABLE stg.member (
-    member_id  text,
-    name       text,
-    sex        text,
-    birth_date text
+CREATE TABLE stg.afiliado (
+    id_afiliado      text,
+    nombre           text,
+    sexo             text,
+    fecha_nacimiento text
 );
 
-CREATE TABLE stg.enrollment (
-    enrollment_id   text,
-    member_id       text,
-    plan_id         text,
-    branch_id       text,
-    enrollment_date text
+CREATE TABLE stg.inscripcion (
+    id_inscripcion    text,
+    id_afiliado       text,
+    id_plan           text,
+    id_sede           text,
+    fecha_inscripcion text
 );
 
-CREATE TABLE stg.membership_payment (
-    payment_id    text,
-    enrollment_id text,
-    payment_date  text,
-    concept       text,
-    amount_usd    text
+CREATE TABLE stg.pago_membresia (
+    id_pago        text,
+    id_inscripcion text,
+    fecha_pago     text,
+    concepto       text,
+    monto_usd      text
 );
 
-CREATE TABLE stg.cancellation (
-    cancellation_id   text,
-    enrollment_id     text,
-    cancellation_date text,
-    reason            text
+CREATE TABLE stg.cancelacion (
+    id_cancelacion    text,
+    id_inscripcion    text,
+    fecha_cancelacion text,
+    motivo            text
 );
 
-CREATE TABLE stg.check_in (
-    check_in_id   text,
-    member_id     text,
-    branch_id     text,
-    check_in_date text,
-    check_in_time text
+CREATE TABLE stg.acceso (
+    id_acceso    text,
+    id_afiliado  text,
+    id_sede      text,
+    fecha_acceso text,
+    hora_acceso  text
 );
 
-CREATE TABLE stg.survey (
-    survey_id   text,
-    member_id   text,
-    branch_id   text,
-    service_id  text,
-    survey_date text,
-    score       text
+CREATE TABLE stg.encuesta (
+    id_encuesta    text,
+    id_afiliado    text,
+    id_sede        text,
+    id_servicio    text,
+    fecha_encuesta text,
+    puntaje        text
 );
 
 -- ============================================================================
@@ -101,67 +101,67 @@ CREATE TABLE stg.survey (
 -- ============================================================================
 
 CREATE TABLE stg.cafeteria (
-    transaction_id text,
-    date           text,
-    branch         text,
-    member_id      text,
-    service        text,
-    detail         text,
-    quantity       text,
-    unit_price     text,
-    total_usd      text,
-    source_file    text
+    id_transaccion  text,
+    fecha           text,
+    sede            text,
+    id_afiliado     text,
+    servicio        text,
+    detalle         text,
+    cantidad        text,
+    precio_unitario text,
+    total_usd       text,
+    archivo_origen  text
 );
 
-CREATE TABLE stg.store (
-    transaction_id text,
-    date           text,
-    branch         text,
-    member_id      text,
-    service        text,
-    detail         text,
-    quantity       text,
-    unit_price     text,
-    total_usd      text,
-    source_file    text
+CREATE TABLE stg.tienda (
+    id_transaccion  text,
+    fecha           text,
+    sede            text,
+    id_afiliado     text,
+    servicio        text,
+    detalle         text,
+    cantidad        text,
+    precio_unitario text,
+    total_usd       text,
+    archivo_origen  text
 );
 
-CREATE TABLE stg.services (
-    transaction_id text,
-    date           text,
-    branch         text,
-    member_id      text,
-    service        text,
-    detail         text,
-    quantity       text,
-    unit_price     text,
-    total_usd      text,
-    source_file    text
+CREATE TABLE stg.agendas (
+    id_transaccion  text,
+    fecha           text,
+    sede            text,
+    id_afiliado     text,
+    servicio        text,
+    detalle         text,
+    cantidad        text,
+    precio_unitario text,
+    total_usd       text,
+    archivo_origen  text
 );
 
 -- ============================================================================
 -- ETL audit and reject tables
 -- ============================================================================
 
-CREATE TABLE stg.etl_log (
-    log_id       serial      PRIMARY KEY,
-    process_name text,
-    started_at   timestamptz DEFAULT now(),
-    finished_at  timestamptz,
-    status       text,
-    rows_read    integer,
-    rows_written integer,
-    message      text
+CREATE TABLE stg.log_etl (
+    id_log         serial      PRIMARY KEY,
+    nombre_proceso text,
+    inicio         timestamptz DEFAULT now(),
+    fin            timestamptz,
+    estado         text,
+    filas_leidas   integer,
+    filas_escritas integer,
+    mensaje        text
 );
 
-CREATE TABLE stg.etl_reject (
-    reject_id    serial      PRIMARY KEY,
-    process_name text,
-    source_table text,
-    source_key   text,
-    reason       text,
-    raw_row      text,
-    rejected_at  timestamptz DEFAULT now()
+CREATE TABLE stg.rechazo_etl (
+    id_rechazo     serial      PRIMARY KEY,
+    nombre_proceso text,
+    tabla_origen   text,
+    clave_origen   text,
+    motivo         text,
+    fila_original  text,
+    fecha_rechazo  timestamptz DEFAULT now()
 );
 
 COMMIT;
