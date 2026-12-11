@@ -1,0 +1,499 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info>
+    <name>tr_fact_cancelaciones</name>
+    <description>Clean and load dw.fact_cancelaciones from stg.cancelacion and stg.inscripcion</description>
+    <extended_description/>
+    <trans_version/>
+    <trans_type>Normal</trans_type>
+    <directory>/</directory>
+    <parameters/>
+    <log>
+      <trans-log-table/>
+      <perf-log-table/>
+      <channel-log-table/>
+      <step-log-table/>
+      <metrics-log-table/>
+    </log>
+    <maxdate>
+      <connection/>
+      <table/>
+      <field/>
+      <offset>0.0</offset>
+      <maxdiff>0.0</maxdiff>
+    </maxdate>
+    <size_rowset>10000</size_rowset>
+    <sleep_time_empty>50</sleep_time_empty>
+    <sleep_time_full>50</sleep_time_full>
+    <unique_connections>N</unique_connections>
+    <feedback_shown>Y</feedback_shown>
+    <feedback_size>50000</feedback_size>
+    <using_thread_priorities>Y</using_thread_priorities>
+    <shared_objects_file/>
+    <capture_step_performance>N</capture_step_performance>
+    <step_performance_capturing_delay>1000</step_performance_capturing_delay>
+    <step_performance_capturing_size_limit>100</step_performance_capturing_size_limit>
+    <dependencies/>
+    <partitionschemas/>
+    <slaveservers/>
+    <clusterschemas/>
+    <created_user>-</created_user>
+    <created_date>2026/12/11 00:33:00.000</created_date>
+    <modified_user>-</modified_user>
+    <modified_date>2026/12/11 00:33:00.000</modified_date>
+    <key_for_session_key/>
+    <is_key_private>N</is_key_private>
+  </info>
+  <notepads/>
+  <connection>
+    <name>pg_dw</name>
+    <server>${DB_HOST}</server>
+    <type>POSTGRESQL</type>
+    <access>Native</access>
+    <database>${DB_DW_NAME}</database>
+    <port>${DB_PORT}</port>
+    <username>${DB_USER}</username>
+    <password>${DB_PASSWORD}</password>
+    <servername/>
+    <data_tablespace/>
+    <index_tablespace/>
+    <attributes>
+      <attribute><code>FORCE_IDENTIFIERS_TO_LOWERCASE</code><attribute>N</attribute></attribute>
+      <attribute><code>FORCE_IDENTIFIERS_TO_UPPERCASE</code><attribute>N</attribute></attribute>
+      <attribute><code>IS_CLUSTERED</code><attribute>N</attribute></attribute>
+      <attribute><code>PORT_NUMBER</code><attribute>${DB_PORT}</attribute></attribute>
+      <attribute><code>PRESERVE_RESERVED_WORD_CASE</code><attribute>Y</attribute></attribute>
+      <attribute><code>QUOTE_ALL_FIELDS</code><attribute>N</attribute></attribute>
+      <attribute><code>SUPPORTS_BOOLEAN_DATA_TYPE</code><attribute>Y</attribute></attribute>
+      <attribute><code>SUPPORTS_TIMESTAMP_DATA_TYPE</code><attribute>Y</attribute></attribute>
+      <attribute><code>USE_POOLING</code><attribute>N</attribute></attribute>
+    </attributes>
+  </connection>
+  <order>
+    <hop>
+      <from>Read stg.cancelacion</from>
+      <to>Clean motivo and validate</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Clean motivo and validate</from>
+      <to>Filter valid rows</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Filter valid rows</from>
+      <to>Sort by id_cancelacion</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Filter valid rows</from>
+      <to>Wait for clear (invalid)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for clear (invalid)</from>
+      <to>Load stg.rechazo_etl (invalid)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Sort by id_cancelacion</from>
+      <to>Deduplicate id_cancelacion</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Deduplicate id_cancelacion</from>
+      <to>Wait for clear (fact)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for clear (fact)</from>
+      <to>Load dw.fact_cancelaciones</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Deduplicate id_cancelacion</from>
+      <to>Format duplicate reject</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Format duplicate reject</from>
+      <to>Wait for clear (dup)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for clear (dup)</from>
+      <to>Load stg.rechazo_etl (dup)</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <step>
+    <name>Clear dw.fact_cancelaciones and rejects</name>
+    <type>ExecSQL</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <execute_each_row>N</execute_each_row>
+    <single_statement>N</single_statement>
+    <replace_variables>N</replace_variables>
+    <quoteString>N</quoteString>
+    <sql>DELETE FROM stg.rechazo_etl WHERE nombre_proceso = 'tr_fact_cancelaciones';
+DELETE FROM dw.fact_cancelaciones;
+SELECT setval(pg_get_serial_sequence('dw.fact_cancelaciones', 'sk_cancelacion'), 1, false);</sql>
+    <set_params>N</set_params>
+    <insert_field/>
+    <update_field/>
+    <delete_field/>
+    <read_field/>
+    <arguments/>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>140</xloc><yloc>40</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Read stg.cancelacion</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <sql>SELECT
+    c.id_cancelacion::int AS id_cancelacion,
+    dt.sk_tiempo,
+    ds.sk_sede,
+    da.sk_afiliado,
+    dp.sk_plan,
+    c.motivo,
+    1::smallint AS cantidad
+FROM stg.cancelacion c
+LEFT JOIN stg.inscripcion i
+    ON TRIM(i.id_inscripcion) = TRIM(c.id_inscripcion)
+LEFT JOIN dw.dim_tiempo dt
+    ON dt.fecha = TO_DATE(TRIM(c.fecha_cancelacion), 'DD/MM/YYYY')
+LEFT JOIN dw.dim_sede ds
+    ON ds.id_sede = TRIM(i.id_sede)::int
+LEFT JOIN dw.dim_afiliado da
+    ON da.id_afiliado = TRIM(i.id_afiliado)::int
+LEFT JOIN stg.plan sp
+    ON TRIM(sp.id_plan) = TRIM(i.id_plan)
+LEFT JOIN dw.dim_plan dp
+    ON dp.nombre_plan = TRIM(sp.nombre)</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <lazy_conversion_active>N</lazy_conversion_active>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>140</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Clean motivo and validate</name>
+    <type>ScriptValueMod</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <compatible>N</compatible>
+    <optimizationLevel>9</optimizationLevel>
+    <jsScripts>
+      <jsScript>
+        <jsScript_type>0</jsScript_type>
+        <jsScript_name>Script 1</jsScript_name>
+        <jsScript_script>function cleanStr(v) {
+  if (v == null) return "";
+  return String(v).replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+}
+
+var raw_motivo = cleanStr(motivo).toLowerCase();
+var clean_motivo = "No indicado";
+if (raw_motivo !== "") {
+  clean_motivo = raw_motivo.charAt(0).toUpperCase() + raw_motivo.slice(1);
+}
+
+var is_valid = (id_cancelacion != null &amp;&amp; sk_tiempo != null &amp;&amp; sk_sede != null &amp;&amp; sk_afiliado != null &amp;&amp; sk_plan != null);
+var motivo_rechazo = is_valid ? "" : "Clave de dimensión no encontrada";
+var nombre_proceso = "tr_fact_cancelaciones";
+var tabla_origen = "stg.cancelacion";
+var clave_origen = (id_cancelacion == null) ? "" : String(id_cancelacion);
+var fila_original = clave_origen + "|" + sk_tiempo + "|" + sk_sede + "|" + sk_afiliado + "|" + sk_plan + "|" + clean_motivo;
+</jsScript_script>
+      </jsScript>
+    </jsScripts>
+    <fields>
+      <field><name>clean_motivo</name><rename>clean_motivo</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>is_valid</name><rename>is_valid</rename><type>Boolean</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>motivo_rechazo</name><rename>motivo_rechazo</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>nombre_proceso</name><rename>nombre_proceso</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>tabla_origen</name><rename>tabla_origen</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>clave_origen</name><rename>clave_origen</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>fila_original</name><rename>fila_original</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>320</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Filter valid rows</name>
+    <type>FilterRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <send_true_to>Sort by id_cancelacion</send_true_to>
+    <send_false_to>Wait for clear (invalid)</send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>is_valid</leftvalue>
+        <function>=</function>
+        <rightvalue/>
+        <value><name>constant</name><type>Boolean</type><text>Y</text><length>-1</length><precision>-1</precision><isnull>N</isnull><mask/></value>
+      </condition>
+    </compare>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>480</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Sort by id_cancelacion</name>
+    <type>SortRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <directory>%%java.io.tmpdir%%</directory>
+    <prefix>out</prefix>
+    <sort_size>10000</sort_size>
+    <free_memory/>
+    <compress>N</compress>
+    <compress_variable/>
+    <unique_rows>N</unique_rows>
+    <fields>
+      <field><name>id_cancelacion</name><ascending>Y</ascending><case_sensitive>N</case_sensitive><collator_enabled>N</collator_enabled><collator_strength>0</collator_strength><presorted>N</presorted></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>640</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Deduplicate id_cancelacion</name>
+    <type>Unique</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <count_rows>N</count_rows>
+    <count_field/>
+    <reject_duplicate_row>Y</reject_duplicate_row>
+    <error_description>id_cancelacion duplicado</error_description>
+    <fields>
+      <field><name>id_cancelacion</name><case_insensitive>N</case_insensitive></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>800</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Wait for clear (fact)</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <steps><step><name>Clear dw.fact_cancelaciones and rejects</name><CopyNr>0</CopyNr></step></steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>960</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Load dw.fact_cancelaciones</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <schema>dw</schema>
+    <table>fact_cancelaciones</table>
+    <commit>5000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>sk_tiempo</column_name><stream_name>sk_tiempo</stream_name></field>
+      <field><column_name>sk_sede</column_name><stream_name>sk_sede</stream_name></field>
+      <field><column_name>sk_afiliado</column_name><stream_name>sk_afiliado</stream_name></field>
+      <field><column_name>sk_plan</column_name><stream_name>sk_plan</stream_name></field>
+      <field><column_name>motivo</column_name><stream_name>clean_motivo</stream_name></field>
+      <field><column_name>cantidad</column_name><stream_name>cantidad</stream_name></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>1120</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Wait for clear (invalid)</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <steps><step><name>Clear dw.fact_cancelaciones and rejects</name><CopyNr>0</CopyNr></step></steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>480</xloc><yloc>300</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Load stg.rechazo_etl (invalid)</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <schema>stg</schema>
+    <table>rechazo_etl</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>nombre_proceso</column_name><stream_name>nombre_proceso</stream_name></field>
+      <field><column_name>tabla_origen</column_name><stream_name>tabla_origen</stream_name></field>
+      <field><column_name>clave_origen</column_name><stream_name>clave_origen</stream_name></field>
+      <field><column_name>motivo</column_name><stream_name>motivo_rechazo</stream_name></field>
+      <field><column_name>fila_original</column_name><stream_name>fila_original</stream_name></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>480</xloc><yloc>420</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Format duplicate reject</name>
+    <type>SetValueConstant</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <usevar>N</usevar>
+    <fields>
+      <field><name>motivo_rechazo</name><value>id_cancelacion duplicado</value><mask/><set_empty_string>N</set_empty_string></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>800</xloc><yloc>280</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Wait for clear (dup)</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <steps><step><name>Clear dw.fact_cancelaciones and rejects</name><CopyNr>0</CopyNr></step></steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>800</xloc><yloc>360</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Load stg.rechazo_etl (dup)</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <schema>stg</schema>
+    <table>rechazo_etl</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>nombre_proceso</column_name><stream_name>nombre_proceso</stream_name></field>
+      <field><column_name>tabla_origen</column_name><stream_name>tabla_origen</stream_name></field>
+      <field><column_name>clave_origen</column_name><stream_name>clave_origen</stream_name></field>
+      <field><column_name>motivo</column_name><stream_name>motivo_rechazo</stream_name></field>
+      <field><column_name>fila_original</column_name><stream_name>fila_original</stream_name></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>800</xloc><yloc>460</yloc><draw>Y</draw></GUI>
+  </step>
+  <step_error_handling>
+    <error>
+      <source_step>Deduplicate id_cancelacion</source_step>
+      <target_step>Format duplicate reject</target_step>
+      <is_enabled>Y</is_enabled>
+      <nr_valuename/>
+      <descriptions_valuename/>
+      <fields_valuename/>
+      <codes_valuename/>
+      <max_errors/>
+      <max_pct_errors/>
+      <min_pct_rows/>
+    </error>
+  </step_error_handling>
+  <slave-step-copy-partition-distribution/>
+  <slave_transformation>N</slave_transformation>
+  <attributes/>
+</transformation>
