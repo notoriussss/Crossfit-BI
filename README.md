@@ -4,10 +4,24 @@ Proyecto universitario de Inteligencia de Negocios para la cadena de gimnasios C
 
 ## Requisitos
 
-- Docker Desktop
-- Python 3
-- Pentaho Data Integration (PDI)
-- Power BI Desktop
+| Herramienta | Versión probada |
+| --- | --- |
+| Docker Desktop | PostgreSQL `postgres:17` (imagen) |
+| Python | 3 (ver `requirements.txt`) |
+| Pentaho Data Integration (PDI) | 8.3.0.0-371 (Community) |
+| Java para PDI | OpenJDK 8 Temurin 1.8.0_512 |
+| Driver JDBC PostgreSQL (en `lib/` de PDI) | `postgresql-42.2.5.jar` |
+| Power BI Desktop | 2.160.1151.0 (26.11), 64 bits |
+
+## Conexiones de las herramientas BI
+
+El puerto de PostgreSQL es `POSTGRES_PORT` de `.env` (en este equipo, 5433, porque otro PostgreSQL usa el 5432).
+
+**PDI.** Copiar el contenido de `etl/kettle.properties.example` al archivo local `%USERPROFILE%\.kettle\kettle.properties` y poner la clave real en `DB_PASSWORD`. Ese archivo está fuera del repositorio. Las conexiones de PDI se definen con `${DB_HOST}`, `${DB_PORT}`, `${DB_USER}`, `${DB_PASSWORD}` y como base `${DB_OLTP_NAME}` (`crossfit_transaccional`) o `${DB_DW_NAME}` (`dw_crossfit`); nunca se escribe la clave en un `.ktr`. Si PDI no arranca con Java 21, definir `PENTAHO_JAVA_HOME` apuntando a Java 8 u 11.
+
+**Power BI Desktop.** Obtener datos → Base de datos PostgreSQL → servidor `127.0.0.1:<POSTGRES_PORT>`, base `dw_crossfit`, modo Importar, credenciales de base de datos (usuario `crossfit`). Usar solo el esquema `dw`. No guardar la clave en archivos del repositorio.
+
+Evidencias de las pruebas en `docs/evidence/`.
 
 ## Puesta en marcha (PowerShell)
 
