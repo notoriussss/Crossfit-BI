@@ -1,0 +1,544 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info>
+    <name>tr_dim_sede</name>
+    <description>Clean and load dw.dim_sede from stg.sede and stg.pais</description>
+    <extended_description/>
+    <trans_version/>
+    <trans_type>Normal</trans_type>
+    <directory>/</directory>
+    <parameters/>
+    <log>
+      <trans-log-table/>
+      <perf-log-table/>
+      <channel-log-table/>
+      <step-log-table/>
+      <metrics-log-table/>
+    </log>
+    <maxdate>
+      <connection/>
+      <table/>
+      <field/>
+      <offset>0.0</offset>
+      <maxdiff>0.0</maxdiff>
+    </maxdate>
+    <size_rowset>10000</size_rowset>
+    <sleep_time_empty>50</sleep_time_empty>
+    <sleep_time_full>50</sleep_time_full>
+    <unique_connections>N</unique_connections>
+    <feedback_shown>Y</feedback_shown>
+    <feedback_size>50000</feedback_size>
+    <using_thread_priorities>Y</using_thread_priorities>
+    <shared_objects_file/>
+    <capture_step_performance>N</capture_step_performance>
+    <step_performance_capturing_delay>1000</step_performance_capturing_delay>
+    <step_performance_capturing_size_limit>100</step_performance_capturing_size_limit>
+    <dependencies/>
+    <partitionschemas/>
+    <slaveservers/>
+    <clusterschemas/>
+    <created_user>-</created_user>
+    <created_date>2026/12/10 23:48:00.000</created_date>
+    <modified_user>-</modified_user>
+    <modified_date>2026/12/10 23:48:00.000</modified_date>
+    <key_for_session_key/>
+    <is_key_private>N</is_key_private>
+  </info>
+  <notepads/>
+  <connection>
+    <name>pg_dw</name>
+    <server>${DB_HOST}</server>
+    <type>POSTGRESQL</type>
+    <access>Native</access>
+    <database>${DB_DW_NAME}</database>
+    <port>${DB_PORT}</port>
+    <username>${DB_USER}</username>
+    <password>${DB_PASSWORD}</password>
+    <servername/>
+    <data_tablespace/>
+    <index_tablespace/>
+    <attributes>
+      <attribute><code>FORCE_IDENTIFIERS_TO_LOWERCASE</code><attribute>N</attribute></attribute>
+      <attribute><code>FORCE_IDENTIFIERS_TO_UPPERCASE</code><attribute>N</attribute></attribute>
+      <attribute><code>IS_CLUSTERED</code><attribute>N</attribute></attribute>
+      <attribute><code>PORT_NUMBER</code><attribute>${DB_PORT}</attribute></attribute>
+      <attribute><code>PRESERVE_RESERVED_WORD_CASE</code><attribute>Y</attribute></attribute>
+      <attribute><code>QUOTE_ALL_FIELDS</code><attribute>N</attribute></attribute>
+      <attribute><code>SUPPORTS_BOOLEAN_DATA_TYPE</code><attribute>Y</attribute></attribute>
+      <attribute><code>SUPPORTS_TIMESTAMP_DATA_TYPE</code><attribute>Y</attribute></attribute>
+      <attribute><code>USE_POOLING</code><attribute>N</attribute></attribute>
+    </attributes>
+  </connection>
+  <order>
+    <hop>
+      <from>Read stg.sede and stg.pais</from>
+      <to>Trim fields</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Trim fields</from>
+      <to>Validate sede</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Validate sede</from>
+      <to>Cast id_sede</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Validate sede</from>
+      <to>Reject invalid sede</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Cast id_sede</from>
+      <to>Sort by id_sede</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Sort by id_sede</from>
+      <to>Deduplicate id_sede</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Deduplicate id_sede</from>
+      <to>Wait for Clear</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Deduplicate id_sede</from>
+      <to>Reject duplicate sede</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for Clear</from>
+      <to>Load dw.dim_sede</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Reject invalid sede</from>
+      <to>Wait for Clear (Reject)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Reject duplicate sede</from>
+      <to>Wait for Clear (Reject)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for Clear (Reject)</from>
+      <to>Load stg.rechazo_etl</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <step>
+    <name>Clear dw.dim_sede</name>
+    <type>ExecSQL</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <execute_each_row>N</execute_each_row>
+    <single_statement>N</single_statement>
+    <replace_variables>N</replace_variables>
+    <quoteString>N</quoteString>
+    <sql>DELETE FROM dw.dim_sede;
+SELECT setval(pg_get_serial_sequence('dw.dim_sede', 'sk_sede'), 1, false);
+DELETE FROM stg.rechazo_etl WHERE nombre_proceso = 'tr_dim_sede';</sql>
+    <set_params>N</set_params>
+    <insert_field/>
+    <update_field/>
+    <delete_field/>
+    <read_field/>
+    <arguments/>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>100</xloc>
+      <yloc>40</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Read stg.sede and stg.pais</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <sql>SELECT
+    s.id_sede,
+    s.nombre AS nombre_sede,
+    s.ciudad,
+    p.nombre AS pais,
+    p.continente
+FROM stg.sede s
+LEFT JOIN stg.pais p ON TRIM(p.id_pais) = TRIM(s.id_pais)
+ORDER BY s.id_sede::int</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <lazy_conversion_active>N</lazy_conversion_active>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>100</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Trim fields</name>
+    <type>StringOperations</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <fields>
+      <field><in_stream_name>id_sede</in_stream_name><out_stream_name/><trim_type>both</trim_type><lower_upper>none</lower_upper><padding_type>none</padding_type><pad_char/><pad_len/><init_cap>no</init_cap><mask_xml>none</mask_xml><digits>none</digits><remove_special_characters>none</remove_special_characters></field>
+      <field><in_stream_name>nombre_sede</in_stream_name><out_stream_name/><trim_type>both</trim_type><lower_upper>none</lower_upper><padding_type>none</padding_type><pad_char/><pad_len/><init_cap>no</init_cap><mask_xml>none</mask_xml><digits>none</digits><remove_special_characters>none</remove_special_characters></field>
+      <field><in_stream_name>ciudad</in_stream_name><out_stream_name/><trim_type>both</trim_type><lower_upper>none</lower_upper><padding_type>none</padding_type><pad_char/><pad_len/><init_cap>no</init_cap><mask_xml>none</mask_xml><digits>none</digits><remove_special_characters>none</remove_special_characters></field>
+      <field><in_stream_name>pais</in_stream_name><out_stream_name/><trim_type>both</trim_type><lower_upper>none</lower_upper><padding_type>none</padding_type><pad_char/><pad_len/><init_cap>no</init_cap><mask_xml>none</mask_xml><digits>none</digits><remove_special_characters>none</remove_special_characters></field>
+      <field><in_stream_name>continente</in_stream_name><out_stream_name/><trim_type>both</trim_type><lower_upper>none</lower_upper><padding_type>none</padding_type><pad_char/><pad_len/><init_cap>no</init_cap><mask_xml>none</mask_xml><digits>none</digits><remove_special_characters>none</remove_special_characters></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>260</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Validate sede</name>
+    <type>FilterRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <send_true_to>Cast id_sede</send_true_to>
+    <send_false_to>Reject invalid sede</send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <conditions>
+          <condition><negated>N</negated><leftvalue>id_sede</leftvalue><function>IS NOT NULL</function><rightvalue/></condition>
+          <condition><negated>N</negated><operator>AND</operator><leftvalue>nombre_sede</leftvalue><function>IS NOT NULL</function><rightvalue/></condition>
+          <condition><negated>N</negated><operator>AND</operator><leftvalue>ciudad</leftvalue><function>IS NOT NULL</function><rightvalue/></condition>
+          <condition><negated>N</negated><operator>AND</operator><leftvalue>pais</leftvalue><function>IS NOT NULL</function><rightvalue/></condition>
+          <condition><negated>N</negated><operator>AND</operator><leftvalue>continente</leftvalue><function>IS NOT NULL</function><rightvalue/></condition>
+        </conditions>
+      </condition>
+    </compare>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>400</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Cast id_sede</name>
+    <type>SelectValues</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <fields>
+      <field><name>id_sede</name></field>
+      <field><name>nombre_sede</name></field>
+      <field><name>ciudad</name></field>
+      <field><name>pais</name></field>
+      <field><name>continente</name></field>
+      <select_unspecified>N</select_unspecified>
+      <meta>
+        <name>id_sede</name><rename>id_sede</rename><type>Integer</type>
+        <length>-2</length><precision>-2</precision><conversion_mask>#</conversion_mask>
+        <date_format_lenient>false</date_format_lenient><date_format_locale/><date_format_timezone/>
+        <lenient_string_to_number>false</lenient_string_to_number><encoding/>
+        <decimal_symbol/><grouping_symbol/><currency_symbol/><storage_type/>
+      </meta>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>540</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Sort by id_sede</name>
+    <type>SortRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <directory>%%java.io.tmpdir%%</directory>
+    <prefix>out</prefix>
+    <sort_size>1000</sort_size>
+    <free_memory/>
+    <compress>N</compress>
+    <compress_variable/>
+    <unique_rows>N</unique_rows>
+    <fields>
+      <field><name>id_sede</name><ascending>Y</ascending><case_sensitive>N</case_sensitive><collator_enabled>N</collator_enabled><collator_strength>0</collator_strength><presorted>N</presorted></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>680</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Deduplicate id_sede</name>
+    <type>Unique</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <count_rows>N</count_rows>
+    <count_field/>
+    <reject_duplicate_row>Y</reject_duplicate_row>
+    <error_description>id_sede duplicado</error_description>
+    <fields>
+      <field><name>id_sede</name><case_insensitive>N</case_insensitive></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>820</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Wait for Clear</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <steps><step><name>Clear dw.dim_sede</name><CopyNr>0</CopyNr></step></steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>960</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Load dw.dim_sede</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <schema>dw</schema>
+    <table>dim_sede</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>id_sede</column_name><stream_name>id_sede</stream_name></field>
+      <field><column_name>nombre_sede</column_name><stream_name>nombre_sede</stream_name></field>
+      <field><column_name>ciudad</column_name><stream_name>ciudad</stream_name></field>
+      <field><column_name>pais</column_name><stream_name>pais</stream_name></field>
+      <field><column_name>continente</column_name><stream_name>continente</stream_name></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>1100</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Reject invalid sede</name>
+    <type>ScriptValueMod</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <compatible>N</compatible>
+    <optimizationLevel>9</optimizationLevel>
+    <jsScripts>
+      <jsScript>
+        <jsScript_type>0</jsScript_type>
+        <jsScript_name>Script 1</jsScript_name>
+        <jsScript_script>var nombre_proceso = "tr_dim_sede";
+var tabla_origen = "stg.sede";
+var clave_origen = (id_sede == null) ? "" : String(id_sede);
+var motivo = "Campos obligatorios nulos o pais inexistente";
+var fila_original = clave_origen + "|" + (nombre_sede || "") + "|" + (ciudad || "");</jsScript_script>
+      </jsScript>
+    </jsScripts>
+    <fields>
+      <field><name>nombre_proceso</name><rename>nombre_proceso</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>tabla_origen</name><rename>tabla_origen</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>clave_origen</name><rename>clave_origen</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>motivo</name><rename>motivo</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>fila_original</name><rename>fila_original</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>400</xloc>
+      <yloc>300</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Reject duplicate sede</name>
+    <type>ScriptValueMod</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <compatible>N</compatible>
+    <optimizationLevel>9</optimizationLevel>
+    <jsScripts>
+      <jsScript>
+        <jsScript_type>0</jsScript_type>
+        <jsScript_name>Script 1</jsScript_name>
+        <jsScript_script>var nombre_proceso = "tr_dim_sede";
+var tabla_origen = "stg.sede";
+var clave_origen = (id_sede == null) ? "" : String(id_sede);
+var motivo = "id_sede duplicado";
+var fila_original = clave_origen + "|" + (nombre_sede || "") + "|" + (ciudad || "");</jsScript_script>
+      </jsScript>
+    </jsScripts>
+    <fields>
+      <field><name>nombre_proceso</name><rename>nombre_proceso</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>tabla_origen</name><rename>tabla_origen</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>clave_origen</name><rename>clave_origen</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>motivo</name><rename>motivo</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>fila_original</name><rename>fila_original</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>820</xloc>
+      <yloc>300</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Wait for Clear (Reject)</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <steps><step><name>Clear dw.dim_sede</name><CopyNr>0</CopyNr></step></steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>620</xloc>
+      <yloc>400</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Load stg.rechazo_etl</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <schema>stg</schema>
+    <table>rechazo_etl</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>nombre_proceso</column_name><stream_name>nombre_proceso</stream_name></field>
+      <field><column_name>tabla_origen</column_name><stream_name>tabla_origen</stream_name></field>
+      <field><column_name>clave_origen</column_name><stream_name>clave_origen</stream_name></field>
+      <field><column_name>motivo</column_name><stream_name>motivo</stream_name></field>
+      <field><column_name>fila_original</column_name><stream_name>fila_original</stream_name></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI>
+      <xloc>820</xloc>
+      <yloc>400</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step_error_handling>
+    <error>
+      <source_step>Deduplicate id_sede</source_step>
+      <target_step>Reject duplicate sede</target_step>
+      <is_enabled>Y</is_enabled>
+      <nr_valuename/>
+      <descriptions_valuename/>
+      <fields_valuename/>
+      <codes_valuename/>
+      <max_errors/>
+      <max_pct_errors/>
+      <min_pct_rows/>
+    </error>
+  </step_error_handling>
+  <slave-step-copy-partition-distribution/>
+  <slave_transformation>N</slave_transformation>
+  <attributes/>
+</transformation>
