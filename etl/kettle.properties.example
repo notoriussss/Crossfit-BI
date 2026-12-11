@@ -5,7 +5,7 @@
 
 DB_HOST=127.0.0.1
 # Mismo valor que POSTGRES_PORT en .env (5433 si otro PostgreSQL usa el 5432)
-DB_PORT=5432
+DB_PORT=5433
 DB_USER=crossfit
 DB_PASSWORD=cambiar_esta_clave
 DB_OLTP_NAME=crossfit_transaccional
