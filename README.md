@@ -81,6 +81,20 @@ Empezar de cero. **Borra todos los datos** del proyecto:
 docker compose down -v
 ```
 
+## Validación y cuadre (QA)
+
+Ejecutar el cuadre automático de conteos y montos por mes y sede (PostgreSQL + 24 Excel vs. `dw_crossfit.dw`):
+
+```powershell
+python qa/reconcile.py
+```
+
+Ejecutar cualquiera de las consultas de negocio (`p01`–`p05`, `p07`–`p10`) sobre el esquema `dw`:
+
+```powershell
+Get-Content -Raw -Encoding utf8 qa/sql/p01_sede_lider_america.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U crossfit -d dw_crossfit
+```
+
 ## Estructura del repositorio
 
 | Carpeta | Contenido |
@@ -93,6 +107,7 @@ docker compose down -v
 | `data/` | Archivos Excel mensuales generados localmente (excluidos de Git) |
 | `etl/jobs/` | Jobs de Pentaho Data Integration |
 | `etl/transformations/` | Transformaciones de Pentaho organizadas en `staging/`, `dimensions/` y `facts/` |
+| `qa/` | Script de cuadre fuente vs. DW (`reconcile.py`) y consultas SQL de negocio (`qa/sql/`) |
 | `powerbi/` | Archivos de Power BI Desktop (`.pbix`) |
 
 ## Arquitectura
