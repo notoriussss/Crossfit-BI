@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 62" width="200" height="62">
+<text x="0" y="34" font-family="Segoe UI Black, Arial Black, sans-serif" font-size="32" letter-spacing="-0.5" fill="#26211C">CROSS</text>
+<text x="121" y="34" font-family="Segoe UI Black, Arial Black, sans-serif" font-size="32" letter-spacing="-0.5" fill="#C4572B">FIT</text>
+<path d="M114 6 L104 38" stroke="#C4572B" stroke-width="3" stroke-linecap="round"/>
+<rect x="2" y="43" width="5" height="13" rx="1.5" fill="#26211C"/><rect x="9" y="40" width="4" height="19" rx="1.5" fill="#26211C"/>
+<path d="M13 49.5H180" stroke="#26211C" stroke-width="2.2"/>
+<rect x="180" y="40" width="4" height="19" rx="1.5" fill="#C4572B"/><rect x="186" y="43" width="5" height="13" rx="1.5" fill="#C4572B"/>
+<text x="1" y="61" font-family="Segoe UI, Arial" font-size="7.5" font-weight="600" letter-spacing="3.6" fill="#7A6F63" opacity="0">.</text></svg>
