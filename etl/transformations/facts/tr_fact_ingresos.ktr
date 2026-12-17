@@ -1,0 +1,777 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info>
+    <name>tr_fact_ingresos</name>
+    <description>Unify PostgreSQL membership payments and deduplicated Excel service sales into dw.fact_ingresos</description>
+    <extended_description/>
+    <trans_version/>
+    <trans_type>Normal</trans_type>
+    <directory>/</directory>
+    <parameters/>
+    <log>
+      <trans-log-table/>
+      <perf-log-table/>
+      <channel-log-table/>
+      <step-log-table/>
+      <metrics-log-table/>
+    </log>
+    <maxdate>
+      <connection/>
+      <table/>
+      <field/>
+      <offset>0.0</offset>
+      <maxdiff>0.0</maxdiff>
+    </maxdate>
+    <size_rowset>10000</size_rowset>
+    <sleep_time_empty>50</sleep_time_empty>
+    <sleep_time_full>50</sleep_time_full>
+    <unique_connections>N</unique_connections>
+    <feedback_shown>Y</feedback_shown>
+    <feedback_size>50000</feedback_size>
+    <using_thread_priorities>Y</using_thread_priorities>
+    <shared_objects_file/>
+    <capture_step_performance>N</capture_step_performance>
+    <step_performance_capturing_delay>1000</step_performance_capturing_delay>
+    <step_performance_capturing_size_limit>100</step_performance_capturing_size_limit>
+    <dependencies/>
+    <partitionschemas/>
+    <slaveservers/>
+    <clusterschemas/>
+    <created_user>-</created_user>
+    <created_date>2026/12/11 00:40:00.000</created_date>
+    <modified_user>-</modified_user>
+    <modified_date>2026/12/11 00:40:00.000</modified_date>
+    <key_for_session_key/>
+    <is_key_private>N</is_key_private>
+  </info>
+  <notepads/>
+  <connection>
+    <name>pg_dw</name>
+    <server>${DB_HOST}</server>
+    <type>POSTGRESQL</type>
+    <access>Native</access>
+    <database>${DB_DW_NAME}</database>
+    <port>${DB_PORT}</port>
+    <username>${DB_USER}</username>
+    <password>${DB_PASSWORD}</password>
+    <servername/>
+    <data_tablespace/>
+    <index_tablespace/>
+    <attributes>
+      <attribute><code>FORCE_IDENTIFIERS_TO_LOWERCASE</code><attribute>N</attribute></attribute>
+      <attribute><code>FORCE_IDENTIFIERS_TO_UPPERCASE</code><attribute>N</attribute></attribute>
+      <attribute><code>IS_CLUSTERED</code><attribute>N</attribute></attribute>
+      <attribute><code>PORT_NUMBER</code><attribute>${DB_PORT}</attribute></attribute>
+      <attribute><code>PRESERVE_RESERVED_WORD_CASE</code><attribute>Y</attribute></attribute>
+      <attribute><code>QUOTE_ALL_FIELDS</code><attribute>N</attribute></attribute>
+      <attribute><code>SUPPORTS_BOOLEAN_DATA_TYPE</code><attribute>Y</attribute></attribute>
+      <attribute><code>SUPPORTS_TIMESTAMP_DATA_TYPE</code><attribute>Y</attribute></attribute>
+      <attribute><code>USE_POOLING</code><attribute>N</attribute></attribute>
+    </attributes>
+  </connection>
+  <order>
+    <hop>
+      <from>Read PG payments</from>
+      <to>Validate PG keys</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Validate PG keys</from>
+      <to>Filter valid PG</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Filter valid PG</from>
+      <to>Select PG fields</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Filter valid PG</from>
+      <to>Wait for clear (PG invalid)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for clear (PG invalid)</from>
+      <to>Load stg.rechazo_etl (PG invalid)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Select PG fields</from>
+      <to>Union branches</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Read Excel sales</from>
+      <to>Validate Excel keys</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Validate Excel keys</from>
+      <to>Filter valid Excel</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Filter valid Excel</from>
+      <to>Sort Excel by tx_key</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Filter valid Excel</from>
+      <to>Wait for clear (Excel invalid)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for clear (Excel invalid)</from>
+      <to>Load stg.rechazo_etl (Excel invalid)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Sort Excel by tx_key</from>
+      <to>Deduplicate Excel tx</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Deduplicate Excel tx</from>
+      <to>Select Excel fields</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Select Excel fields</from>
+      <to>Union branches</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Deduplicate Excel tx</from>
+      <to>Format Excel dup reject</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Format Excel dup reject</from>
+      <to>Wait for clear (Excel dup)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for clear (Excel dup)</from>
+      <to>Load stg.rechazo_etl (Excel dup)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Union branches</from>
+      <to>Wait for clear (fact)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for clear (fact)</from>
+      <to>Load dw.fact_ingresos</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <step>
+    <name>Clear dw.fact_ingresos and rejects</name>
+    <type>ExecSQL</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <execute_each_row>N</execute_each_row>
+    <single_statement>N</single_statement>
+    <replace_variables>N</replace_variables>
+    <quoteString>N</quoteString>
+    <sql>DELETE FROM stg.rechazo_etl WHERE nombre_proceso = 'tr_fact_ingresos';
+DELETE FROM dw.fact_ingresos;
+SELECT setval(pg_get_serial_sequence('dw.fact_ingresos', 'sk_ingreso'), 1, false);</sql>
+    <set_params>N</set_params>
+    <insert_field/>
+    <update_field/>
+    <delete_field/>
+    <read_field/>
+    <arguments/>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>140</xloc><yloc>40</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Read PG payments</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <sql>SELECT
+    TRIM(pm.id_pago) AS clave_origen,
+    dt.sk_tiempo,
+    ds.sk_sede,
+    da.sk_afiliado,
+    dp.sk_plan,
+    dsv.sk_servicio,
+    CASE
+        WHEN LOWER(TRIM(pm.concepto)) IN ('matrícula', 'matricula') THEN 'Matrícula'
+        WHEN LOWER(TRIM(pm.concepto)) = 'cuota' THEN 'Cuota'
+        WHEN LOWER(TRIM(pm.concepto)) = 'pase' THEN 'Pase'
+        ELSE INITCAP(TRIM(pm.concepto))
+    END AS tipo_ingreso,
+    'PostgreSQL'::text AS sistema_origen,
+    1::integer AS cantidad,
+    REPLACE(TRIM(pm.monto_usd), ',', '.')::numeric(10,2) AS monto_usd
+FROM stg.pago_membresia pm
+LEFT JOIN stg.inscripcion i
+    ON TRIM(i.id_inscripcion) = TRIM(pm.id_inscripcion)
+LEFT JOIN dw.dim_tiempo dt
+    ON dt.fecha = TO_DATE(TRIM(pm.fecha_pago), 'DD/MM/YYYY')
+LEFT JOIN dw.dim_sede ds
+    ON ds.id_sede = TRIM(i.id_sede)::int
+LEFT JOIN dw.dim_afiliado da
+    ON da.id_afiliado = TRIM(i.id_afiliado)::int
+LEFT JOIN stg.plan sp
+    ON TRIM(sp.id_plan) = TRIM(i.id_plan)
+LEFT JOIN dw.dim_plan dp
+    ON dp.nombre_plan = TRIM(sp.nombre)
+CROSS JOIN (
+    SELECT sk_servicio
+    FROM dw.dim_servicio
+    WHERE nombre_servicio = 'No aplica'
+    LIMIT 1
+) dsv</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <lazy_conversion_active>N</lazy_conversion_active>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>140</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Validate PG keys</name>
+    <type>ScriptValueMod</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <compatible>N</compatible>
+    <optimizationLevel>9</optimizationLevel>
+    <jsScripts>
+      <jsScript>
+        <jsScript_type>0</jsScript_type>
+        <jsScript_name>Script 1</jsScript_name>
+        <jsScript_script>var is_valid = (
+  sk_tiempo != null &amp;&amp;
+  sk_sede != null &amp;&amp;
+  sk_afiliado != null &amp;&amp;
+  sk_plan != null &amp;&amp;
+  sk_servicio != null &amp;&amp;
+  monto_usd != null
+);
+var motivo = is_valid ? "" : "Clave de dimensión o monto inválido en pago_membresia";
+var nombre_proceso = "tr_fact_ingresos";
+var tabla_origen = "stg.pago_membresia";
+var fila_original = clave_origen + "|" + sk_tiempo + "|" + sk_sede + "|" + sk_afiliado + "|" + sk_plan + "|" + monto_usd;
+</jsScript_script>
+      </jsScript>
+    </jsScripts>
+    <fields>
+      <field><name>is_valid</name><rename>is_valid</rename><type>Boolean</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>motivo</name><rename>motivo</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>nombre_proceso</name><rename>nombre_proceso</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>tabla_origen</name><rename>tabla_origen</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>fila_original</name><rename>fila_original</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>320</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Filter valid PG</name>
+    <type>FilterRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <send_true_to>Select PG fields</send_true_to>
+    <send_false_to>Wait for clear (PG invalid)</send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>is_valid</leftvalue>
+        <function>=</function>
+        <rightvalue/>
+        <value><name>constant</name><type>Boolean</type><text>Y</text><length>-1</length><precision>-1</precision><isnull>N</isnull><mask/></value>
+      </condition>
+    </compare>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>480</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Select PG fields</name>
+    <type>SelectValues</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <fields>
+      <field><name>sk_tiempo</name></field>
+      <field><name>sk_sede</name></field>
+      <field><name>sk_afiliado</name></field>
+      <field><name>sk_plan</name></field>
+      <field><name>sk_servicio</name></field>
+      <field><name>tipo_ingreso</name></field>
+      <field><name>sistema_origen</name></field>
+      <field><name>cantidad</name></field>
+      <field><name>monto_usd</name></field>
+      <select_unspecified>N</select_unspecified>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>660</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Read Excel sales</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <sql>WITH excel_raw AS (
+    SELECT 'stg.cafeteria'::text AS tabla_origen, id_transaccion, fecha, sede, id_afiliado, servicio, cantidad, total_usd FROM stg.cafeteria
+    UNION ALL
+    SELECT 'stg.tienda'::text AS tabla_origen, id_transaccion, fecha, sede, id_afiliado, servicio, cantidad, total_usd FROM stg.tienda
+    UNION ALL
+    SELECT 'stg.agendas'::text AS tabla_origen, id_transaccion, fecha, sede, id_afiliado, servicio, cantidad, total_usd FROM stg.agendas
+)
+SELECT
+    e.tabla_origen || '|' || TRIM(e.id_transaccion) AS tx_key,
+    e.tabla_origen,
+    TRIM(e.id_transaccion) AS clave_origen,
+    dt.sk_tiempo,
+    ds.sk_sede,
+    COALESCE(da.sk_afiliado, 0) AS sk_afiliado,
+    0::integer AS sk_plan,
+    dsv.sk_servicio,
+    'Servicio'::text AS tipo_ingreso,
+    'Excel'::text AS sistema_origen,
+    REPLACE(TRIM(e.cantidad), ',', '.')::numeric::integer AS cantidad,
+    REPLACE(TRIM(e.total_usd), ',', '.')::numeric(10,2) AS monto_usd
+FROM excel_raw e
+LEFT JOIN dw.dim_tiempo dt
+    ON dt.fecha = TO_DATE(TRIM(e.fecha), 'DD/MM/YYYY')
+LEFT JOIN dw.dim_sede ds
+    ON LOWER(ds.nombre_sede) = LOWER(REGEXP_REPLACE(TRIM(e.sede), '\s+', ' ', 'g'))
+LEFT JOIN dw.dim_afiliado da
+    ON NULLIF(TRIM(e.id_afiliado), '') IS NOT NULL
+   AND da.id_afiliado = REPLACE(TRIM(e.id_afiliado), ',', '.')::numeric::integer
+LEFT JOIN dw.dim_servicio dsv
+    ON LOWER(dsv.nombre_servicio) = LOWER(REGEXP_REPLACE(TRIM(e.servicio), '\s+', ' ', 'g'))</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <lazy_conversion_active>N</lazy_conversion_active>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>140</xloc><yloc>340</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Validate Excel keys</name>
+    <type>ScriptValueMod</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <compatible>N</compatible>
+    <optimizationLevel>9</optimizationLevel>
+    <jsScripts>
+      <jsScript>
+        <jsScript_type>0</jsScript_type>
+        <jsScript_name>Script 1</jsScript_name>
+        <jsScript_script>var is_valid = (
+  clave_origen != null &amp;&amp;
+  sk_tiempo != null &amp;&amp;
+  sk_sede != null &amp;&amp;
+  sk_afiliado != null &amp;&amp;
+  sk_plan != null &amp;&amp;
+  sk_servicio != null &amp;&amp;
+  cantidad != null &amp;&amp;
+  monto_usd != null
+);
+var motivo = is_valid ? "" : "Clave de dimensión o monto inválido en Excel";
+var nombre_proceso = "tr_fact_ingresos";
+var fila_original = clave_origen + "|" + sk_tiempo + "|" + sk_sede + "|" + sk_afiliado + "|" + sk_servicio + "|" + monto_usd;
+</jsScript_script>
+      </jsScript>
+    </jsScripts>
+    <fields>
+      <field><name>is_valid</name><rename>is_valid</rename><type>Boolean</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>motivo</name><rename>motivo</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>nombre_proceso</name><rename>nombre_proceso</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+      <field><name>fila_original</name><rename>fila_original</rename><type>String</type><length>-1</length><precision>-1</precision><replace>N</replace></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>320</xloc><yloc>340</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Filter valid Excel</name>
+    <type>FilterRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <send_true_to>Sort Excel by tx_key</send_true_to>
+    <send_false_to>Wait for clear (Excel invalid)</send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>is_valid</leftvalue>
+        <function>=</function>
+        <rightvalue/>
+        <value><name>constant</name><type>Boolean</type><text>Y</text><length>-1</length><precision>-1</precision><isnull>N</isnull><mask/></value>
+      </condition>
+    </compare>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>480</xloc><yloc>340</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Sort Excel by tx_key</name>
+    <type>SortRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <directory>%%java.io.tmpdir%%</directory>
+    <prefix>out</prefix>
+    <sort_size>50000</sort_size>
+    <free_memory/>
+    <compress>N</compress>
+    <compress_variable/>
+    <unique_rows>N</unique_rows>
+    <fields>
+      <field><name>tx_key</name><ascending>Y</ascending><case_sensitive>N</case_sensitive><collator_enabled>N</collator_enabled><collator_strength>0</collator_strength><presorted>N</presorted></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>640</xloc><yloc>340</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Deduplicate Excel tx</name>
+    <type>Unique</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <count_rows>N</count_rows>
+    <count_field/>
+    <reject_duplicate_row>Y</reject_duplicate_row>
+    <error_description>id_transaccion duplicado</error_description>
+    <fields>
+      <field><name>tx_key</name><case_insensitive>N</case_insensitive></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>800</xloc><yloc>340</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Select Excel fields</name>
+    <type>SelectValues</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <fields>
+      <field><name>sk_tiempo</name></field>
+      <field><name>sk_sede</name></field>
+      <field><name>sk_afiliado</name></field>
+      <field><name>sk_plan</name></field>
+      <field><name>sk_servicio</name></field>
+      <field><name>tipo_ingreso</name></field>
+      <field><name>sistema_origen</name></field>
+      <field><name>cantidad</name></field>
+      <field><name>monto_usd</name></field>
+      <select_unspecified>N</select_unspecified>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>960</xloc><yloc>340</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Union branches</name>
+    <type>Dummy</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>960</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Wait for clear (fact)</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <steps><step><name>Clear dw.fact_ingresos and rejects</name><CopyNr>0</CopyNr></step></steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>1120</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Load dw.fact_ingresos</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <schema>dw</schema>
+    <table>fact_ingresos</table>
+    <commit>5000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>sk_tiempo</column_name><stream_name>sk_tiempo</stream_name></field>
+      <field><column_name>sk_sede</column_name><stream_name>sk_sede</stream_name></field>
+      <field><column_name>sk_afiliado</column_name><stream_name>sk_afiliado</stream_name></field>
+      <field><column_name>sk_plan</column_name><stream_name>sk_plan</stream_name></field>
+      <field><column_name>sk_servicio</column_name><stream_name>sk_servicio</stream_name></field>
+      <field><column_name>tipo_ingreso</column_name><stream_name>tipo_ingreso</stream_name></field>
+      <field><column_name>sistema_origen</column_name><stream_name>sistema_origen</stream_name></field>
+      <field><column_name>cantidad</column_name><stream_name>cantidad</stream_name></field>
+      <field><column_name>monto_usd</column_name><stream_name>monto_usd</stream_name></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>1280</xloc><yloc>160</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Wait for clear (PG invalid)</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <steps><step><name>Clear dw.fact_ingresos and rejects</name><CopyNr>0</CopyNr></step></steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>480</xloc><yloc>240</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Load stg.rechazo_etl (PG invalid)</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <schema>stg</schema>
+    <table>rechazo_etl</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>nombre_proceso</column_name><stream_name>nombre_proceso</stream_name></field>
+      <field><column_name>tabla_origen</column_name><stream_name>tabla_origen</stream_name></field>
+      <field><column_name>clave_origen</column_name><stream_name>clave_origen</stream_name></field>
+      <field><column_name>motivo</column_name><stream_name>motivo</stream_name></field>
+      <field><column_name>fila_original</column_name><stream_name>fila_original</stream_name></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>660</xloc><yloc>240</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Wait for clear (Excel invalid)</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <steps><step><name>Clear dw.fact_ingresos and rejects</name><CopyNr>0</CopyNr></step></steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>480</xloc><yloc>460</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Load stg.rechazo_etl (Excel invalid)</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <schema>stg</schema>
+    <table>rechazo_etl</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>nombre_proceso</column_name><stream_name>nombre_proceso</stream_name></field>
+      <field><column_name>tabla_origen</column_name><stream_name>tabla_origen</stream_name></field>
+      <field><column_name>clave_origen</column_name><stream_name>clave_origen</stream_name></field>
+      <field><column_name>motivo</column_name><stream_name>motivo</stream_name></field>
+      <field><column_name>fila_original</column_name><stream_name>fila_original</stream_name></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>480</xloc><yloc>560</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Format Excel dup reject</name>
+    <type>SetValueConstant</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <usevar>N</usevar>
+    <fields>
+      <field><name>motivo</name><value>id_transaccion duplicado</value><mask/><set_empty_string>N</set_empty_string></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>800</xloc><yloc>440</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Wait for clear (Excel dup)</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <steps><step><name>Clear dw.fact_ingresos and rejects</name><CopyNr>0</CopyNr></step></steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>800</xloc><yloc>520</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Load stg.rechazo_etl (Excel dup)</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>pg_dw</connection>
+    <schema>stg</schema>
+    <table>rechazo_etl</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>nombre_proceso</column_name><stream_name>nombre_proceso</stream_name></field>
+      <field><column_name>tabla_origen</column_name><stream_name>tabla_origen</stream_name></field>
+      <field><column_name>clave_origen</column_name><stream_name>clave_origen</stream_name></field>
+      <field><column_name>motivo</column_name><stream_name>motivo</stream_name></field>
+      <field><column_name>fila_original</column_name><stream_name>fila_original</stream_name></field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps><input/><output/></remotesteps>
+    <GUI><xloc>800</xloc><yloc>600</yloc><draw>Y</draw></GUI>
+  </step>
+  <step_error_handling>
+    <error>
+      <source_step>Deduplicate Excel tx</source_step>
+      <target_step>Format Excel dup reject</target_step>
+      <is_enabled>Y</is_enabled>
+      <nr_valuename/>
+      <descriptions_valuename/>
+      <fields_valuename/>
+      <codes_valuename/>
+      <max_errors/>
+      <max_pct_errors/>
+      <min_pct_rows/>
+    </error>
+  </step_error_handling>
+  <slave-step-copy-partition-distribution/>
+  <slave_transformation>N</slave_transformation>
+  <attributes/>
+</transformation>

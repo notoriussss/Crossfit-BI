@@ -1,0 +1,912 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info>
+    <name>tr_dim_afiliado</name>
+    <description>Clean, enrich, deduplicate and load dw.dim_afiliado preserving row 0 and logging rejects to stg.rechazo_etl</description>
+    <extended_description/>
+    <trans_version/>
+    <trans_type>Normal</trans_type>
+    <directory>/</directory>
+    <parameters/>
+    <log>
+      <trans-log-table/>
+      <perf-log-table/>
+      <channel-log-table/>
+      <step-log-table/>
+      <metrics-log-table/>
+    </log>
+    <maxdate>
+      <connection/>
+      <table/>
+      <field/>
+      <offset>0.0</offset>
+      <maxdiff>0.0</maxdiff>
+    </maxdate>
+    <size_rowset>10000</size_rowset>
+    <sleep_time_empty>50</sleep_time_empty>
+    <sleep_time_full>50</sleep_time_full>
+    <unique_connections>N</unique_connections>
+    <feedback_shown>Y</feedback_shown>
+    <feedback_size>50000</feedback_size>
+    <using_thread_priorities>Y</using_thread_priorities>
+    <shared_objects_file/>
+    <capture_step_performance>N</capture_step_performance>
+    <step_performance_capturing_delay>1000</step_performance_capturing_delay>
+    <step_performance_capturing_size_limit>100</step_performance_capturing_size_limit>
+    <dependencies/>
+    <partitionschemas/>
+    <slaveservers/>
+    <clusterschemas/>
+    <created_user>-</created_user>
+    <created_date>2026/12/11 00:02:00.000</created_date>
+    <modified_user>-</modified_user>
+    <modified_date>2026/12/11 00:02:00.000</modified_date>
+    <key_for_session_key/>
+    <is_key_private>N</is_key_private>
+  </info>
+  <notepads/>
+  <connection>
+    <name>pg_dw</name>
+    <server>${DB_HOST}</server>
+    <type>POSTGRESQL</type>
+    <access>Native</access>
+    <database>${DB_DW_NAME}</database>
+    <port>${DB_PORT}</port>
+    <username>${DB_USER}</username>
+    <password>${DB_PASSWORD}</password>
+    <servername/>
+    <data_tablespace/>
+    <index_tablespace/>
+    <attributes>
+      <attribute><code>FORCE_IDENTIFIERS_TO_LOWERCASE</code><attribute>N</attribute></attribute>
+      <attribute><code>FORCE_IDENTIFIERS_TO_UPPERCASE</code><attribute>N</attribute></attribute>
+      <attribute><code>IS_CLUSTERED</code><attribute>N</attribute></attribute>
+      <attribute><code>PORT_NUMBER</code><attribute>${DB_PORT}</attribute></attribute>
+      <attribute><code>PRESERVE_RESERVED_WORD_CASE</code><attribute>Y</attribute></attribute>
+      <attribute><code>QUOTE_ALL_FIELDS</code><attribute>N</attribute></attribute>
+      <attribute><code>SUPPORTS_BOOLEAN_DATA_TYPE</code><attribute>Y</attribute></attribute>
+      <attribute><code>SUPPORTS_TIMESTAMP_DATA_TYPE</code><attribute>Y</attribute></attribute>
+      <attribute><code>USE_POOLING</code><attribute>N</attribute></attribute>
+    </attributes>
+  </connection>
+  <order>
+    <hop>
+      <from>Read stg.afiliado and enrollments</from>
+      <to>Clean, validate, and derive attributes</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Clean, validate, and derive attributes</from>
+      <to>Filter valid afiliados</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Filter valid afiliados</from>
+      <to>Sort by id_afiliado</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Filter valid afiliados</from>
+      <to>Wait for clear (invalid)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for clear (invalid)</from>
+      <to>Load stg.rechazo_etl (invalid)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Sort by id_afiliado</from>
+      <to>Deduplicate id_afiliado</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Deduplicate id_afiliado</from>
+      <to>Wait for clear (dim)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for clear (dim)</from>
+      <to>Load dw.dim_afiliado</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Deduplicate id_afiliado</from>
+      <to>Format duplicate reject</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Format duplicate reject</from>
+      <to>Wait for clear (dup)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Wait for clear (dup)</from>
+      <to>Load stg.rechazo_etl (dup)</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <step>
+    <name>Clear dw.dim_afiliado and rejects</name>
+    <type>ExecSQL</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>pg_dw</connection>
+    <execute_each_row>N</execute_each_row>
+    <single_statement>N</single_statement>
+    <replace_variables>N</replace_variables>
+    <quoteString>N</quoteString>
+    <sql>DELETE FROM stg.rechazo_etl WHERE nombre_proceso = 'tr_dim_afiliado';
+DELETE FROM dw.dim_afiliado WHERE sk_afiliado &gt; 0;
+INSERT INTO dw.dim_afiliado (sk_afiliado, id_afiliado, esta_activo)
+VALUES (0, NULL, false)
+ON CONFLICT (sk_afiliado) DO NOTHING;
+SELECT setval(pg_get_serial_sequence('dw.dim_afiliado', 'sk_afiliado'), 1, false);</sql>
+    <set_params>N</set_params>
+    <insert_field/>
+    <update_field/>
+    <delete_field/>
+    <read_field/>
+    <arguments/>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>140</xloc>
+      <yloc>40</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Read stg.afiliado and enrollments</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>pg_dw</connection>
+    <sql>WITH ranked_all AS (
+    SELECT
+        TRIM(i.id_afiliado) AS id_afiliado,
+        TRIM(s.nombre) AS sede_base,
+        TRIM(pa.continente) AS continente_base,
+        ROW_NUMBER() OVER (
+            PARTITION BY TRIM(i.id_afiliado)
+            ORDER BY TO_DATE(TRIM(i.fecha_inscripcion), 'DD/MM/YYYY') DESC, i.id_inscripcion::int DESC
+        ) AS rn_all
+    FROM stg.inscripcion i
+    JOIN stg.sede s ON TRIM(s.id_sede) = TRIM(i.id_sede)
+    JOIN stg.pais pa ON TRIM(pa.id_pais) = TRIM(s.id_pais)
+),
+ranked_monthly AS (
+    SELECT
+        TRIM(i.id_afiliado) AS id_afiliado,
+        TRIM(i.id_inscripcion) AS id_inscripcion,
+        ROW_NUMBER() OVER (
+            PARTITION BY TRIM(i.id_afiliado)
+            ORDER BY TO_DATE(TRIM(i.fecha_inscripcion), 'DD/MM/YYYY') DESC, i.id_inscripcion::int DESC
+        ) AS rn_monthly
+    FROM stg.inscripcion i
+    JOIN stg.plan p ON TRIM(p.id_plan) = TRIM(i.id_plan)
+    WHERE LOWER(TRIM(p.nombre)) &lt;&gt; 'pase diario'
+)
+SELECT
+    a.id_afiliado,
+    a.nombre,
+    a.sexo,
+    a.fecha_nacimiento,
+    ra.sede_base,
+    ra.continente_base,
+    CASE
+        WHEN rm.id_inscripcion IS NOT NULL AND c.id_cancelacion IS NULL THEN true
+        ELSE false
+    END AS esta_activo
+FROM stg.afiliado a
+LEFT JOIN ranked_all ra
+    ON ra.id_afiliado = TRIM(a.id_afiliado) AND ra.rn_all = 1
+LEFT JOIN ranked_monthly rm
+    ON rm.id_afiliado = TRIM(a.id_afiliado) AND rm.rn_monthly = 1
+LEFT JOIN stg.cancelacion c
+    ON TRIM(c.id_inscripcion) = rm.id_inscripcion</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <lazy_conversion_active>N</lazy_conversion_active>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>140</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Clean, validate, and derive attributes</name>
+    <type>ScriptValueMod</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <compatible>N</compatible>
+    <optimizationLevel>9</optimizationLevel>
+    <jsScripts>
+      <jsScript>
+        <jsScript_type>0</jsScript_type>
+        <jsScript_name>Script 1</jsScript_name>
+        <jsScript_script>function cleanStr(v) {
+  if (v == null) return "";
+  return String(v).replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+}
+
+var raw_id = cleanStr(id_afiliado);
+var raw_nombre = cleanStr(nombre);
+var raw_sexo = cleanStr(sexo).toUpperCase();
+var raw_fnac = cleanStr(fecha_nacimiento);
+var clean_sede_base = cleanStr(sede_base);
+var clean_cont_base = cleanStr(continente_base);
+
+var is_valid = true;
+var motivo = "";
+var id_afiliado_num = null;
+var clean_sexo = "No indica";
+var fecha_nac_date = null;
+var edad_al_corte = null;
+var rango_edad = null;
+
+if (!/^\d+$/.test(raw_id)) {
+  is_valid = false;
+  motivo = "id_afiliado inválido o nulo";
+} else {
+  id_afiliado_num = parseInt(raw_id, 10);
+}
+
+if (is_valid) {
+  if (raw_sexo === "M" || raw_sexo === "F") {
+    clean_sexo = raw_sexo;
+  } else if (raw_sexo === "") {
+    clean_sexo = "No indica";
+  } else {
+    is_valid = false;
+    motivo = "sexo inválido: " + raw_sexo;
+  }
+}
+
+if (is_valid) {
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(raw_fnac)) {
+    is_valid = false;
+    motivo = "fecha_nacimiento con formato inválido: " + raw_fnac;
+  } else {
+    try {
+      var sdf = new java.text.SimpleDateFormat("dd/MM/yyyy");
+      sdf.setLenient(false);
+      fecha_nac_date = sdf.parse(raw_fnac);
+      var cutoff = sdf.parse("31/12/2025");
+      if (fecha_nac_date.after(cutoff)) {
+        is_valid = false;
+        motivo = "fecha_nacimiento posterior al corte 31/12/2025";
+      } else {
+        var cal = java.util.Calendar.getInstance();
+        cal.setTime(fecha_nac_date);
+        var byear = cal.get(java.util.Calendar.YEAR);
+        edad_al_corte = 2025 - byear;
+        if (edad_al_corte &lt; 18) {
+          rango_edad = "&lt;18";
+        } else if (edad_al_corte &lt;= 25) {
+          rango_edad = "18-25";
+        } else if (edad_al_corte &lt;= 35) {
+          rango_edad = "26-35";
+        } else if (edad_al_corte &lt;= 45) {
+          rango_edad = "36-45";
+        } else if (edad_al_corte &lt;= 55) {
+          rango_edad = "46-55";
+        } else {
+          rango_edad = "56+";
+        }
+      }
+    } catch (e) {
+      is_valid = false;
+      motivo = "fecha_nacimiento inválida: " + raw_fnac;
+    }
+  }
+}
+
+if (clean_sede_base === "") clean_sede_base = null;
+if (clean_cont_base === "") clean_cont_base = null;
+
+var nombre_proceso = "tr_dim_afiliado";
+var tabla_origen = "stg.afiliado";
+var clave_origen = raw_id;
+var fila_original = raw_id + "|" + raw_nombre + "|" + cleanStr(sexo) + "|" + raw_fnac;
+</jsScript_script>
+      </jsScript>
+    </jsScripts>
+    <fields>
+      <field>
+        <name>id_afiliado_num</name>
+        <rename>id_afiliado_num</rename>
+        <type>Integer</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>clean_sexo</name>
+        <rename>clean_sexo</rename>
+        <type>String</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>fecha_nac_date</name>
+        <rename>fecha_nac_date</rename>
+        <type>Date</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>edad_al_corte</name>
+        <rename>edad_al_corte</rename>
+        <type>Integer</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>rango_edad</name>
+        <rename>rango_edad</rename>
+        <type>String</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>clean_sede_base</name>
+        <rename>clean_sede_base</rename>
+        <type>String</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>clean_cont_base</name>
+        <rename>clean_cont_base</rename>
+        <type>String</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>is_valid</name>
+        <rename>is_valid</rename>
+        <type>Boolean</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>motivo</name>
+        <rename>motivo</rename>
+        <type>String</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>nombre_proceso</name>
+        <rename>nombre_proceso</rename>
+        <type>String</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>tabla_origen</name>
+        <rename>tabla_origen</rename>
+        <type>String</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>clave_origen</name>
+        <rename>clave_origen</rename>
+        <type>String</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>fila_original</name>
+        <rename>fila_original</rename>
+        <type>String</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>340</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Filter valid afiliados</name>
+    <type>FilterRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <send_true_to>Sort by id_afiliado</send_true_to>
+    <send_false_to>Wait for clear (invalid)</send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>is_valid</leftvalue>
+        <function>=</function>
+        <rightvalue/>
+        <value>
+          <name>constant</name>
+          <type>Boolean</type>
+          <text>Y</text>
+          <length>-1</length>
+          <precision>-1</precision>
+          <isnull>N</isnull>
+          <mask/>
+        </value>
+      </condition>
+    </compare>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>520</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Sort by id_afiliado</name>
+    <type>SortRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <directory>%%java.io.tmpdir%%</directory>
+    <prefix>out</prefix>
+    <sort_size>10000</sort_size>
+    <free_memory/>
+    <compress>N</compress>
+    <compress_variable/>
+    <unique_rows>N</unique_rows>
+    <fields>
+      <field>
+        <name>id_afiliado_num</name>
+        <ascending>Y</ascending>
+        <case_sensitive>N</case_sensitive>
+        <collator_enabled>N</collator_enabled>
+        <collator_strength>0</collator_strength>
+        <presorted>N</presorted>
+      </field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>680</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Deduplicate id_afiliado</name>
+    <type>Unique</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <count_rows>N</count_rows>
+    <count_field/>
+    <reject_duplicate_row>Y</reject_duplicate_row>
+    <error_description>id_afiliado duplicado</error_description>
+    <fields>
+      <field>
+        <name>id_afiliado_num</name>
+        <case_insensitive>N</case_insensitive>
+      </field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>840</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Wait for clear (dim)</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <steps>
+      <step>
+        <name>Clear dw.dim_afiliado and rejects</name>
+        <CopyNr>0</CopyNr>
+      </step>
+    </steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>1000</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Load dw.dim_afiliado</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>pg_dw</connection>
+    <schema>dw</schema>
+    <table>dim_afiliado</table>
+    <commit>5000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field>
+        <column_name>id_afiliado</column_name>
+        <stream_name>id_afiliado_num</stream_name>
+      </field>
+      <field>
+        <column_name>sexo</column_name>
+        <stream_name>clean_sexo</stream_name>
+      </field>
+      <field>
+        <column_name>fecha_nacimiento</column_name>
+        <stream_name>fecha_nac_date</stream_name>
+      </field>
+      <field>
+        <column_name>edad_al_corte</column_name>
+        <stream_name>edad_al_corte</stream_name>
+      </field>
+      <field>
+        <column_name>rango_edad</column_name>
+        <stream_name>rango_edad</stream_name>
+      </field>
+      <field>
+        <column_name>esta_activo</column_name>
+        <stream_name>esta_activo</stream_name>
+      </field>
+      <field>
+        <column_name>sede_base</column_name>
+        <stream_name>clean_sede_base</stream_name>
+      </field>
+      <field>
+        <column_name>continente_base</column_name>
+        <stream_name>clean_cont_base</stream_name>
+      </field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>1160</xloc>
+      <yloc>160</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Wait for clear (invalid)</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <steps>
+      <step>
+        <name>Clear dw.dim_afiliado and rejects</name>
+        <CopyNr>0</CopyNr>
+      </step>
+    </steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>520</xloc>
+      <yloc>300</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Load stg.rechazo_etl (invalid)</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>pg_dw</connection>
+    <schema>stg</schema>
+    <table>rechazo_etl</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field>
+        <column_name>nombre_proceso</column_name>
+        <stream_name>nombre_proceso</stream_name>
+      </field>
+      <field>
+        <column_name>tabla_origen</column_name>
+        <stream_name>tabla_origen</stream_name>
+      </field>
+      <field>
+        <column_name>clave_origen</column_name>
+        <stream_name>clave_origen</stream_name>
+      </field>
+      <field>
+        <column_name>motivo</column_name>
+        <stream_name>motivo</stream_name>
+      </field>
+      <field>
+        <column_name>fila_original</column_name>
+        <stream_name>fila_original</stream_name>
+      </field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>520</xloc>
+      <yloc>420</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Format duplicate reject</name>
+    <type>SetValueConstant</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <usevar>N</usevar>
+    <fields>
+      <field>
+        <name>motivo</name>
+        <value>id_afiliado duplicado</value>
+        <mask/>
+        <set_empty_string>N</set_empty_string>
+      </field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>840</xloc>
+      <yloc>280</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Wait for clear (dup)</name>
+    <type>BlockUntilStepsFinish</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <steps>
+      <step>
+        <name>Clear dw.dim_afiliado and rejects</name>
+        <CopyNr>0</CopyNr>
+      </step>
+    </steps>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>840</xloc>
+      <yloc>360</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Load stg.rechazo_etl (dup)</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>pg_dw</connection>
+    <schema>stg</schema>
+    <table>rechazo_etl</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field>
+        <column_name>nombre_proceso</column_name>
+        <stream_name>nombre_proceso</stream_name>
+      </field>
+      <field>
+        <column_name>tabla_origen</column_name>
+        <stream_name>tabla_origen</stream_name>
+      </field>
+      <field>
+        <column_name>clave_origen</column_name>
+        <stream_name>clave_origen</stream_name>
+      </field>
+      <field>
+        <column_name>motivo</column_name>
+        <stream_name>motivo</stream_name>
+      </field>
+      <field>
+        <column_name>fila_original</column_name>
+        <stream_name>fila_original</stream_name>
+      </field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input/>
+      <output/>
+    </remotesteps>
+    <GUI>
+      <xloc>840</xloc>
+      <yloc>460</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step_error_handling>
+    <error>
+      <source_step>Deduplicate id_afiliado</source_step>
+      <target_step>Format duplicate reject</target_step>
+      <is_enabled>Y</is_enabled>
+      <nr_valuename/>
+      <descriptions_valuename/>
+      <fields_valuename/>
+      <codes_valuename/>
+      <max_errors/>
+      <max_pct_errors/>
+      <min_pct_rows/>
+    </error>
+  </step_error_handling>
+  <slave-step-copy-partition-distribution/>
+  <slave_transformation>N</slave_transformation>
+  <attributes/>
+</transformation>

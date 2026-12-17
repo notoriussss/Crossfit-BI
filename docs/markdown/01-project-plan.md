@@ -23,7 +23,7 @@ Usamos las tres herramientas obligatorias y solo agregamos Python para generar l
 
 | Capa | Herramienta | Uso | En el equipo revisado (09/12/2026) |
 | --- | --- | --- | --- |
-| Base de datos | PostgreSQL 17 en Docker | Bases `crossfit_oltp` (fuente) y `dw_crossfit` (esquemas `stg` y `dw`) | Docker instalado; PostgreSQL no encontrado |
+| Base de datos | PostgreSQL 17 en Docker | Bases `crossfit_transaccional` (fuente) y `dw_crossfit` (esquemas `stg` y `dw`) | Docker instalado; contenedor en el puerto 5433, porque otro PostgreSQL usa el 5432 |
 | Datos sintéticos | Python 3.14 y `openpyxl`, con semilla fija | CSV para PostgreSQL y archivos Excel mensuales | Ambos instalados |
 | ETL | Pentaho Data Integration (PDI) CE | Transformaciones `.ktr` y job maestro `.kjb` | No encontrado |
 | Dashboards | Power BI Desktop | Archivo `.pbix` en modo importación | No encontrado |
@@ -64,21 +64,21 @@ Cada capa de la arquitectura tiene su carpeta. PostgreSQL se levanta con Docker,
 
 Un script de Python crea las dos fuentes con resultados controlados, para que ninguna pregunta termine en empate.
 
-### PostgreSQL (`crossfit_oltp`)
+### PostgreSQL (`crossfit_transaccional`)
 
 | Tabla | Contenido | Volumen aproximado |
 | --- | --- | --- |
-| `country`, `branch`, `plan`, `service` | Catálogos | 5, 12, 5 y 7 filas |
-| `member` | Nombre, sexo, fecha de nacimiento | 3.000 |
-| `enrollment` | Alta de un afiliado en un plan | 4.000 |
-| `membership_payment` | Concepto (matrícula, cuota, pase) y monto | 50.000 |
-| `check_in` | Paso por torniquete con fecha y hora | 150.000 |
-| `cancellation` | Baja con motivo | 600 |
-| `survey` | Puntaje de 1 a 5 por sede y servicio | 6.000 |
+| `pais`, `sede`, `plan`, `servicio` | Catálogos | 5, 12, 5 y 7 filas |
+| `afiliado` | Nombre, sexo, fecha de nacimiento | 3.000 |
+| `inscripcion` | Alta de un afiliado en un plan | 4.000 |
+| `pago_membresia` | Concepto (matrícula, cuota, pase) y monto | 50.000 |
+| `acceso` | Paso por torniquete con fecha y hora | 150.000 |
+| `cancelacion` | Baja con motivo | 600 |
+| `encuesta` | Puntaje de 1 a 5 por sede y servicio | 6.000 |
 
 ### Excel
 
-Habrá un archivo por mes (24 en total) con las hojas `Cafeteria`, `Store` y `Services`. Columnas: `transaction_id`, `date`, `branch`, `member_id` (puede ir vacío), `service`, `detail`, `quantity`, `unit_price` y `total_usd`.
+Habrá un archivo por mes (24 en total) con las hojas `Cafeteria`, `Tienda` y `Agendas`. Columnas: `id_transaccion`, `fecha`, `sede`, `id_afiliado` (puede ir vacío), `servicio`, `detalle`, `cantidad`, `precio_unitario` y `total_usd`.
 
 ### Resultados que el generador debe producir
 
@@ -109,23 +109,23 @@ Es una constelación: 5 tablas de hechos que comparten 5 dimensiones conformadas
 
 | Dimensión | Atributos | Notas |
 | --- | --- | --- |
-| `dim_date` | date\_key (aaaammdd), fecha, día, mes, nombre del mes, trimestre, año, número y nombre del día de semana, fin de semana | Un registro por día de 2024 y 2025 |
-| `dim_branch` | branch\_key, id de origen, sede, ciudad, país, continente | 12 filas |
-| `dim_member` | member\_key, id de origen, sexo, fecha de nacimiento, edad al corte, rango etario, activo, sede base, continente base | Fila 0 = Sin afiliado, para ventas anónimas |
-| `dim_plan` | plan\_key, plan, precio, incluye piscina, horario restringido | 5 planes y fila 0 = No aplica |
-| `dim_service` | service\_key, servicio, fuente | 7 servicios, General (encuestas) y No aplica (membresías) |
+| `dim_tiempo` | sk\_tiempo (aaaammdd), fecha, día, mes, nombre del mes, trimestre, año, número y nombre del día de semana, fin de semana | Un registro por día de 2024 y 2025 |
+| `dim_sede` | sk\_sede, id de origen, sede, ciudad, país, continente | 12 filas |
+| `dim_afiliado` | sk\_afiliado, id de origen, sexo, fecha de nacimiento, edad al corte, rango etario, activo, sede base, continente base | Fila 0 = Sin afiliado, para ventas anónimas |
+| `dim_plan` | sk\_plan, plan, precio, incluye piscina, horario restringido | 5 planes y fila 0 = No aplica |
+| `dim_servicio` | sk\_servicio, servicio, fuente | 7 servicios, General (encuestas) y No aplica (membresías) |
 
 ### Hechos
 
 | Hecho | Medidas y atributos propios | Preguntas |
 | --- | --- | --- |
-| `fact_attendance` | cantidad (1), hora, id de acceso | P1, P2 |
-| `fact_revenue` | cantidad, monto en USD, tipo (matrícula, cuota, pase, servicio), fuente | P4, P7, P8, P9 |
-| `fact_enrollments` | cantidad (1), id de inscripción | P5 |
-| `fact_cancellations` | cantidad (1), motivo | P10 |
-| `fact_surveys` | puntaje de 1 a 5, satisfecho (0 o 1) | P10 |
+| `fact_asistencia` | cantidad (1), hora, id de acceso | P1, P2 |
+| `fact_ingresos` | cantidad, monto en USD, tipo (matrícula, cuota, pase, servicio), fuente | P4, P7, P8, P9 |
+| `fact_inscripciones` | cantidad (1), id de inscripción | P5 |
+| `fact_cancelaciones` | cantidad (1), motivo | P10 |
+| `fact_encuestas` | puntaje de 1 a 5, satisfecho (0 o 1) | P10 |
 
-La P3 se responde solo con `dim_member`: cada afiliado se cuenta una vez, aunque visite varias sedes.
+La P3 se responde solo con `dim_afiliado`: cada afiliado se cuenta una vez, aunque visite varias sedes.
 
 ## ETL en Pentaho
 
@@ -164,7 +164,7 @@ Cuatro páginas con filtros de año y continente cubren las 9 preguntas.
 | Fórmula | Encuestas con puntaje 4 o 5 ÷ total de encuestas × 100. Se acompaña de la tasa de cancelación: cancelaciones del periodo ÷ afiliados activos al inicio del periodo × 100 |
 | Meta | CSAT de 85 % o más; alerta por debajo de 75 % |
 | Frecuencia | Mensual, con acumulado anual |
-| Fuente de datos | Tablas `survey` y `cancellation` de PostgreSQL, cargadas al DW |
+| Fuente de datos | Tablas `encuesta` y `cancelacion` de PostgreSQL, cargadas al DW |
 
 ## Plan de trabajo
 

@@ -1,0 +1,12 @@
+# Plantilla de variables de conexion para Pentaho Data Integration.
+# Copiar el bloque al archivo LOCAL %USERPROFILE%\.kettle\kettle.properties
+# (fuera del repositorio) y reemplazar los valores. NO versionar claves reales.
+# Los .ktr/.kjb usan solo ${DB_HOST}, ${DB_PORT}, etc., nunca la clave.
+
+DB_HOST=127.0.0.1
+# Mismo valor que POSTGRES_PORT en .env (5433 si otro PostgreSQL usa el 5432)
+DB_PORT=5433
+DB_USER=crossfit
+DB_PASSWORD=cambiar_esta_clave
+DB_OLTP_NAME=crossfit_transaccional
+DB_DW_NAME=dw_crossfit
